@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust-setup:
+    name: Rust setup smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust from the fixture
+        uses: ./actions/setup-rust
+        with:
+          workspace: .github/fixtures/setup-rust
+
+      - name: Verify the pinned toolchain and locked dependency
+        working-directory: .github/fixtures/setup-rust
+        run: |
+          rustc --version | grep -F 'rustc 1.88.0 '
+          test "$(cargo run --locked --quiet)" = 42
