@@ -1,27 +1,81 @@
-name: Set up Rust with Cargo download caching
-description: Use the caller's pinned Rust toolchain and cache Cargo registry downloads.
-
+name: Set up Rust with dependency caching
+description: Restore Cargo downloads and compiled dependencies with compiler-aware keys.
 inputs:
   workspace:
-    description: Path from the caller's checkout to rust-toolchain.toml and Cargo.lock.
+    description: Cargo workspace directory, including extracted peer fixtures.
     default: .
-
+  cache-key:
+    description: Additional key for incompatible build flags or target profiles.
+    default: default
+  cache-write:
+    description: Save dependencies through the native cache after success; false selects a read-only consumer.
+    default: 'true'
+  cache-maintenance:
+    description: Maintain writable native caches without downloading exact hits that need no preparation.
+    default: 'false'
+  prune-target:
+    description: Prune a single-workload host target by dependency graph before saving.
+    default: 'false'
+  inline-target-cleanup:
+    description: Prepare for a caller's explicit host target cleanup step during the job.
+    default: 'false'
+outputs:
+  compiler-identity:
+    description: Exact compiler, platform and build-environment identity used by the native target cache.
+    value: ${{ steps.rust.outputs.identity }}
+  cache-write:
+    description: Writer policy shared by the independent cache groups.
+    value: ${{ inputs.cache-write }}
+  cargo-cache-key:
+    description: Exact native key for the cargo group.
+    value: ${{ steps.cache.outputs.cargo-cache-key }}
+  cargo-cache-paths:
+    description: Ordered paths for the cargo group.
+    value: ${{ steps.cache.outputs.cargo-cache-paths }}
+  cargo-cache-hit:
+    description: Exact native key exists for the cargo group; maintenance may skip restoring its bytes.
+    value: ${{ steps.cache.outputs.cargo-cache-hit }}
+  target-cache-key:
+    description: Exact native key for the target group.
+    value: ${{ steps.cache.outputs.target-cache-key }}
+  target-cache-paths:
+    description: Ordered paths for the target group.
+    value: ${{ steps.cache.outputs.target-cache-paths }}
+  target-cache-hit:
+    description: Exact native key exists for the target group; maintenance may skip restoring its bytes.
+    value: ${{ steps.cache.outputs.target-cache-hit }}
 runs:
   using: composite
   steps:
-    - name: Resolve the pinned Rust toolchain
+    - name: Select the pinned toolchain and cache identity
+      id: rust
       shell: bash
       working-directory: ${{ inputs.workspace }}
       run: |
+        set -euo pipefail
         test -f rust-toolchain.toml
-        test -f Cargo.lock
         rustup show
-        cargo --version
-
-    - name: Cache Cargo registry downloads
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        printf 'CARGO_INCREMENTAL=0\n' >> "$GITHUB_ENV"
+        python3 - <<'PY'
+        import hashlib, json, os, subprocess
+        fields = {name: os.environ.get(name, '') for name in
+                  ('RUSTFLAGS', 'RUSTDOCFLAGS', 'CARGO_ENCODED_RUSTFLAGS',
+                   'CARGO_BUILD_TARGET', 'CC', 'CFLAGS', 'CXX', 'CXXFLAGS', 'ImageOS', 'ImageVersion')}
+        fields.update({name: value for name, value in os.environ.items() if name.startswith('CARGO_PROFILE_')})
+        fields['rustc'] = subprocess.check_output(['rustc', '-vV'], text=True)
+        fields['cargo'] = subprocess.check_output(['cargo', '--version'], text=True)
+        identity = hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            output.write(f'identity={identity}\n')
+        PY
+    - name: Restore Rust dependency caches
+      id: cache
+      uses: $/actions/rust-cache
       with:
-        path: |
-          ~/.cargo/registry/cache
-          ~/.cargo/registry/index
-        key: cargo-registry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/rust-toolchain.toml', inputs.workspace), format('{0}/Cargo.lock', inputs.workspace)) }}
+        workspace: ${{ inputs.workspace }}
+        compiler-identity: ${{ steps.rust.outputs.identity }}
+        cache-key: ${{ inputs.cache-key }}
+        cache-write: ${{ inputs.cache-write }}
+        cache-maintenance: ${{ inputs.cache-maintenance }}
+        prune-target: ${{ inputs.prune-target }}
+        inline-target-cleanup: ${{ inputs.inline-target-cleanup }}

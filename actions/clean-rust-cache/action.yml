@@ -1,0 +1,44 @@
+name: Clean reusable Rust dependencies
+description: Clean reusable Rust dependencies during the job or before a successful native cache save.
+inputs:
+  timing:
+    description: Use inline for host target cleanup during the current step, or post to register cleanup before native save.
+    default: post
+  workspace:
+    description: Cargo workspace within GITHUB_WORKSPACE.
+    default: .
+  environment:
+    description: host or the already prepared ci-image environment.
+    default: host
+  metadata-helper:
+    description: Absolute Python entrypoint for reading Cargo metadata in the prepared container.
+    default: ''
+  cargo-home:
+    description: Cargo download directory; empty uses the host Cargo home.
+    default: ''
+  cache-kind:
+    description: Cargo download sources or compiled target.
+    default: ''
+  cache-key:
+    description: Exact key from the existing cache producer.
+    required: true
+  cache-paths:
+    description: Original ordered paths from the existing cache producer.
+    required: true
+  cache-write:
+    description: Whether successful job completion should clean before its native cache save.
+    default: 'false'
+  cache-hit:
+    description: Exact cache restore result; an exact hit needs no post-save cleanup.
+    default: 'false'
+  prune-target:
+    description: Prune by dependency graph before saving this single-workload host target.
+    default: 'false'
+  pruner-cache-identity:
+    description: Compiler identity from the native executable cache registered before this action.
+    default: ''
+runs:
+  using: node24
+  main: dist/main.js
+  post: dist/post.js
+  post-if: success()

@@ -20,3 +20,19 @@ Replace `FULL_COMMIT_SHA` with a full commit SHA from this repository.
 Set the `workspace` input to a path relative to the checkout when the Rust
 workspace is in a subdirectory. The default is the checkout root. Run Cargo
 from that workspace so rustup selects the same toolchain.
+
+Cargo downloads and compiled dependencies have independent native cache keys.
+The download key follows the locked external dependencies and Cargo source
+configuration. The compiled key also includes the workspace manifests, pinned
+toolchain, runner and compiler identity. A successful writer cleans each new
+archive before GitHub saves it.
+
+Set `cache-write: 'false'` in a workflow that should only read caches. A job
+dedicated to warming caches can set `cache-maintenance: 'true'` and use
+`cargo-cache-hit` and `target-cache-hit` to select the preparation it needs.
+Use the same `cache-key` namespace for readers and writers of the same build
+configuration.
+
+Workflows that prepare Rust inside a CI image can call `actions/rust-cache`
+with the image's compiler identity, workspace and Cargo home. This is the same
+cache implementation used by `actions/setup-rust`.

@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/Swatinem/rust-cache",
+  "version": "2.9.3",
+  "commit": "d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+  "source": "src/cleanup.ts",
+  "sha256": "b0b66e4b399685fc313f0f273326335b8b69a43e3940b47fa260a77f41e1ebc9",
+  "changes": "cleanup.ts is byte-for-byte upstream. config/utils/workspace are narrow local import adapters."
+}
