@@ -1,0 +1,24 @@
+{
+  "name": "rust-cache-cleanup",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "LGPL-3.0-only",
+  "scripts": {
+    "build": "tsc && rollup --config rollup.config.mjs && node build-notices.mjs",
+    "test": "node --test test/*.test.mjs",
+    "prebuild": "node verify-vendor.mjs"
+  },
+  "dependencies": {
+    "@actions/core": "3.0.1",
+    "@actions/io": "3.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "typescript": "7.0.2",
+    "rollup": "4.64.12",
+    "@rollup/plugin-commonjs": "29.0.3",
+    "@rollup/plugin-node-resolve": "16.0.3",
+    "@rollup/plugin-json": "6.1.0"
+  }
+}

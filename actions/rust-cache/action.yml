@@ -1,0 +1,167 @@
+name: Cache Rust dependencies
+description: Manage separate Cargo download and compiled dependency caches.
+
+inputs:
+  workspace:
+    description: Cargo workspace directory, including extracted peer fixtures.
+    default: .
+  cache-key:
+    description: Additional key for incompatible build flags or target profiles.
+    default: default
+  cache-write:
+    description: Save dependencies through the native cache after success; false selects a read-only consumer.
+    default: 'true'
+  cache-maintenance:
+    description: Maintain writable native caches without downloading exact hits that need no preparation.
+    default: 'false'
+  prune-target:
+    description: Prune a single-workload host target by dependency graph before saving.
+    default: 'false'
+  inline-target-cleanup:
+    description: Prepare for a caller's explicit host target cleanup step during the job.
+    default: 'false'
+  compiler-identity:
+    description: Compiler and build environment identity from the caller.
+    required: true
+  cargo-home:
+    description: Cargo home containing registry and Git downloads.
+    default: '~/.cargo'
+  environment:
+    description: Host or container checkout, with host-only graph pruning.
+    default: host
+  metadata-helper:
+    description: Absolute Python entrypoint for reading Cargo metadata in the prepared container.
+    default: ''
+
+outputs:
+  cache-write:
+    description: Writer policy shared by the independent cache groups.
+    value: ${{ inputs.cache-write }}
+  cargo-cache-key:
+    description: Exact native key for the cargo group.
+    value: ${{ steps.cache-config.outputs.cargo-key }}
+  cargo-cache-paths:
+    description: Ordered paths for the cargo group.
+    value: ${{ steps.cache-config.outputs.cargo-paths }}
+  cargo-cache-hit:
+    description: Exact native key exists for the cargo group; maintenance may skip restoring its bytes.
+    value: ${{ steps.cargo-cache.outputs.cache-hit == 'true' || steps.cargo-restore.outputs.cache-hit == 'true' || (steps.cargo-cache.outcome == 'skipped' && steps.cargo-lookup.outputs.cache-hit == 'true') }}
+  target-cache-key:
+    description: Exact native key for the target group.
+    value: ${{ steps.cache-config.outputs.target-key }}
+  target-cache-paths:
+    description: Ordered paths for the target group.
+    value: ${{ steps.cache-config.outputs.target-paths }}
+  target-cache-hit:
+    description: Exact native key exists for the target group; maintenance may skip restoring its bytes.
+    value: ${{ steps.target-cache.outputs.cache-hit == 'true' || steps.target-restore.outputs.cache-hit == 'true' || (steps.target-cache.outcome == 'skipped' && steps.target-lookup.outputs.cache-hit == 'true') }}
+runs:
+  using: composite
+  steps:
+    - name: Compute independent download and target cache identities
+      id: cache-config
+      shell: bash
+      env:
+        DEPENDENCY_CACHE_WRITE: ${{ inputs.cache-write }}
+        DEPENDENCY_CACHE_MAINTENANCE: ${{ inputs.cache-maintenance }}
+        CACHE_WORKSPACE: ${{ inputs.workspace }}
+        CACHE_COMPILER_IDENTITY: ${{ inputs.compiler-identity }}
+        CACHE_TARGET_NAMESPACE: ${{ inputs.cache-key }}
+        CACHE_TARGET_INPUTS: ${{ hashFiles(format('{0}/Cargo.lock', inputs.workspace), format('{0}/**/Cargo.toml', inputs.workspace), format('{0}/rust-toolchain.toml', inputs.workspace), format('{0}/.cargo/config.toml', inputs.workspace)) }}
+        CACHE_HOME: ${{ inputs.cargo-home }}
+        CACHE_ENVIRONMENT: ${{ inputs.environment }}
+        CACHE_PRUNE_TARGET: ${{ inputs.prune-target }}
+        CACHE_INLINE_TARGET_CLEANUP: ${{ inputs.inline-target-cleanup }}
+      run: python3 "$GITHUB_ACTION_PATH/cache_keys.py"
+    - name: Look up the exact cargo cache without downloading
+      id: cargo-lookup
+      if: inputs.cache-maintenance == 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.cargo-paths }}
+        key: ${{ steps.cache-config.outputs.cargo-key }}
+        lookup-only: true
+    - name: Look up the exact target cache without downloading
+      id: target-lookup
+      if: inputs.cache-maintenance == 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.target-paths }}
+        key: ${{ steps.cache-config.outputs.target-key }}
+        lookup-only: true
+    - name: Restore cargo with native save after success
+      id: cargo-cache
+      if: inputs.cache-write == 'true' && (inputs.cache-maintenance != 'true' || steps.cargo-lookup.outputs.cache-hit != 'true' || steps.target-lookup.outputs.cache-hit != 'true')
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.cargo-paths }}
+        key: ${{ steps.cache-config.outputs.cargo-key }}
+    - name: Restore cargo without cache writes
+      id: cargo-restore
+      if: inputs.cache-write == 'false'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.cargo-paths }}
+        key: ${{ steps.cache-config.outputs.cargo-key }}
+    - name: Restore target with native save after success
+      id: target-cache
+      if: inputs.cache-write == 'true' && (inputs.cache-maintenance != 'true' || steps.target-lookup.outputs.cache-hit != 'true')
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.target-paths }}
+        key: ${{ steps.cache-config.outputs.target-key }}
+    - name: Restore target without cache writes
+      id: target-restore
+      if: inputs.cache-write == 'false'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.target-paths }}
+        key: ${{ steps.cache-config.outputs.target-key }}
+    # Cleanup builds the pinned executable on a tool cache miss.
+    - name: Restore the cargo-autoprune executable with native save after success
+      id: pruner-cache
+      if: >-
+        inputs.environment == 'host' && inputs.prune-target == 'true' && inputs.cache-write == 'true' &&
+        (inputs.inline-target-cleanup == 'true' ||
+          (steps.target-cache.outputs.cache-hit != 'true' &&
+          (steps.target-cache.outcome != 'skipped' || steps.target-lookup.outputs.cache-hit != 'true')))
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.pruner-paths }}
+        key: ${{ steps.cache-config.outputs.pruner-key }}
+    - name: Restore the cargo-autoprune executable without cache writes
+      id: pruner-restore
+      if: inputs.environment == 'host' && inputs.inline-target-cleanup == 'true' && inputs.prune-target == 'true' && inputs.cache-write == 'false'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ steps.cache-config.outputs.pruner-paths }}
+        key: ${{ steps.cache-config.outputs.pruner-key }}
+    - name: Register cargo cleanup before saving
+      id: cargo-cleanup
+      uses: $/actions/clean-rust-cache
+      with:
+        workspace: ${{ inputs.workspace }}
+        cache-kind: cargo
+        environment: ${{ inputs.environment }}
+        cargo-home: ${{ inputs.cargo-home }}
+        metadata-helper: ${{ inputs.metadata-helper }}
+        cache-key: ${{ steps.cache-config.outputs.cargo-key }}
+        cache-paths: ${{ steps.cache-config.outputs.cargo-paths }}
+        cache-write: ${{ inputs.cache-write }}
+        cache-hit: ${{ steps.cargo-cache.outputs.cache-hit == 'true' || steps.cargo-restore.outputs.cache-hit == 'true' || (steps.cargo-cache.outcome == 'skipped' && steps.cargo-lookup.outputs.cache-hit == 'true') }}
+    - name: Register target cleanup before saving
+      id: target-cleanup
+      if: inputs.inline-target-cleanup != 'true'
+      uses: $/actions/clean-rust-cache
+      with:
+        workspace: ${{ inputs.workspace }}
+        cache-kind: target
+        environment: ${{ inputs.environment }}
+        cargo-home: ${{ inputs.cargo-home }}
+        metadata-helper: ${{ inputs.metadata-helper }}
+        prune-target: ${{ inputs.prune-target }}
+        pruner-cache-identity: ${{ steps.pruner-cache.outcome == 'success' && inputs.compiler-identity || '' }}
+        cache-key: ${{ steps.cache-config.outputs.target-key }}
+        cache-paths: ${{ steps.cache-config.outputs.target-paths }}
+        cache-write: ${{ inputs.cache-write }}
+        cache-hit: ${{ steps.target-cache.outputs.cache-hit == 'true' || steps.target-restore.outputs.cache-hit == 'true' || (steps.target-cache.outcome == 'skipped' && steps.target-lookup.outputs.cache-hit == 'true') }}

@@ -17,13 +17,45 @@ jobs:
         with:
           persist-credentials: false
 
+      - run: python3 -B -m unittest discover -s tests
+
       - name: Set up Rust from the fixture
+        id: rust
         uses: ./actions/setup-rust
         with:
           workspace: .github/fixtures/setup-rust
+
+      - name: Verify independent native cache keys
+        env:
+          CARGO_CACHE_KEY: ${{ steps.rust.outputs.cargo-cache-key }}
+          TARGET_CACHE_KEY: ${{ steps.rust.outputs.target-cache-key }}
+        run: |
+          [[ "$CARGO_CACHE_KEY" == cargo-downloads-* ]]
+          [[ "$TARGET_CACHE_KEY" == rust-target-* ]]
 
       - name: Verify the pinned toolchain and locked dependency
         working-directory: .github/fixtures/setup-rust
         run: |
           rustc --version | grep -F 'rustc 1.88.0 '
           test "$(cargo run --locked --quiet)" = 42
+
+  cache-cleanup:
+    name: Cache cleanup bundle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: actions/clean-rust-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: actions/clean-rust-cache/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - working-directory: .
+        run: git diff --exit-code -- actions/clean-rust-cache/dist actions/clean-rust-cache/THIRD_PARTY_NOTICES.txt
