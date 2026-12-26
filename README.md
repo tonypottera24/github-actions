@@ -68,3 +68,21 @@ coverage.
 - name: Measure test coverage
   run: cargo llvm-cov --locked
 ```
+
+## Set up Terraform
+
+Use `actions/setup-terraform` after checking out the caller repository on a
+Linux x86-64 runner with Python 3. It verifies the Terraform release selected by
+the caller's exact version file. It caches provider downloads against the
+caller's lockfiles and exports `TF_PLUGIN_CACHE_DIR`.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/setup-terraform@FULL_COMMIT_SHA
+  with:
+    version-file: .terraform-version
+    cache-lockfiles: '**/.terraform.lock.hcl'
+- run: terraform init -backend=false -lockfile=readonly
+```
+
+For jobs that initialize different Terraform roots, set `cache-scope` and
+`cache-lockfiles` to identify the provider set that the job actually uses.
