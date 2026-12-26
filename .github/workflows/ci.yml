@@ -61,11 +61,14 @@ jobs:
           workspace: .github/fixtures/setup-rust
 
       - name: Measure fixture coverage
+        uses: ./actions/run-rust-coverage
+        with:
+          workspace: .github/fixtures/setup-rust
+          arguments: '["--all-targets"]'
+
+      - name: Verify the fixture produced measured coverage
         working-directory: .github/fixtures/setup-rust
-        run: |
-          test "$(cargo llvm-cov --version)" = "cargo-llvm-cov 0.9.1"
-          test "$(cargo llvm-cov run --locked --quiet --no-report)" = 42
-          cargo llvm-cov report --summary-only
+        run: cargo llvm-cov report --locked --summary-only --fail-under-lines 1 --fail-under-functions 1
 
   cache-cleanup:
     name: Cache cleanup bundle

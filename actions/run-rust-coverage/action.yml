@@ -1,0 +1,32 @@
+name: Run Rust coverage
+description: Run a locked Rust coverage suite and publish its summary.
+inputs:
+  workspace:
+    description: Path to the Cargo workspace relative to the caller checkout.
+    default: .
+  mode:
+    description: Run Cargo tests, run a repository validation script, or report existing profiles.
+    default: tests
+  arguments:
+    description: JSON array of Cargo coverage options or validation script arguments.
+    default: '[]'
+  script:
+    description: Repository validation script relative to the Cargo workspace in script mode.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Run the selected coverage workflow
+      shell: bash
+      env:
+        COVERAGE_WORKSPACE: ${{ inputs.workspace }}
+        COVERAGE_MODE: ${{ inputs.mode }}
+        COVERAGE_ARGUMENTS: ${{ inputs.arguments }}
+        COVERAGE_SCRIPT: ${{ inputs.script }}
+      run: >-
+        python3 "$GITHUB_ACTION_PATH/run.py"
+        --checkout "$GITHUB_WORKSPACE"
+        --workspace "$COVERAGE_WORKSPACE"
+        --mode "$COVERAGE_MODE"
+        --arguments "$COVERAGE_ARGUMENTS"
+        --script "$COVERAGE_SCRIPT"
