@@ -87,3 +87,27 @@ jobs:
       - run: npm test
       - working-directory: .
         run: git diff --exit-code -- actions/clean-rust-cache/dist actions/clean-rust-cache/THIRD_PARTY_NOTICES.txt
+
+  terraform-setup:
+    name: Terraform setup smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup-terraform
+        id: terraform
+        with:
+          version-file: .github/fixtures/setup-terraform/.terraform-version
+          cache-lockfiles: .github/fixtures/setup-terraform/.terraform.lock.hcl
+      - name: Verify the pinned CLI and locked provider install
+        working-directory: .github/fixtures/setup-terraform
+        env:
+          INSTALLED_VERSION: ${{ steps.terraform.outputs.terraform-version }}
+          TF_IN_AUTOMATION: 'true'
+        run: |
+          test "$INSTALLED_VERSION" = "$(cat .terraform-version)"
+          test -d "$TF_PLUGIN_CACHE_DIR"
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          test -n "$(find "$TF_PLUGIN_CACHE_DIR" -type f -name 'terraform-provider-*' -print -quit)"

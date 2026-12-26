@@ -1,0 +1,41 @@
+name: Set up pinned Terraform and provider downloads
+description: Install the caller's exact Terraform version and cache provider binaries without caching state.
+inputs:
+  version-file:
+    description: Checkout-relative file containing one exact Terraform release version.
+    required: true
+  cache-scope:
+    description: Cache key prefix for jobs that install the same provider set.
+    required: false
+    default: terraform
+  cache-lockfiles:
+    description: Newline-separated lockfiles for the caller's actual provider set.
+    required: true
+outputs:
+  terraform-version:
+    description: Verified installed Terraform release version.
+    value: ${{ steps.install.outputs.terraform-version }}
+runs:
+  using: composite
+  steps:
+    - name: Install and verify the pinned Terraform release
+      id: install
+      shell: bash
+      env:
+        TERRAFORM_VERSION_FILE: ${{ inputs.version-file }}
+        TERRAFORM_ACTION_PATH: ${{ github.action_path }}
+      run: python3 "$TERRAFORM_ACTION_PATH/setup_terraform.py"
+    - name: Prepare provider cache
+      shell: bash
+      env:
+        PROVIDER_LOCK_HASH: ${{ hashFiles(inputs.cache-lockfiles) }}
+      run: |
+        test -n "$PROVIDER_LOCK_HASH"
+        mkdir -p "$RUNNER_TEMP/terraform-provider-cache"
+        printf 'TF_PLUGIN_CACHE_DIR=%s/terraform-provider-cache\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+    - name: Restore provider downloads
+      # v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ${{ runner.temp }}/terraform-provider-cache
+        key: ${{ inputs.cache-scope }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(inputs.cache-lockfiles) }}
