@@ -55,6 +55,18 @@ jobs:
           rustc --version | grep -F 'rustc 1.88.0 '
           test "$(cargo run --locked --quiet)" = 42
 
+      - name: Set up Rust coverage from the fixture
+        uses: ./actions/setup-rust-coverage
+        with:
+          workspace: .github/fixtures/setup-rust
+
+      - name: Measure fixture coverage
+        working-directory: .github/fixtures/setup-rust
+        run: |
+          test "$(cargo llvm-cov --version)" = "cargo-llvm-cov 0.9.1"
+          test "$(cargo llvm-cov run --locked --quiet --no-report)" = 42
+          cargo llvm-cov report --summary-only
+
   cache-cleanup:
     name: Cache cleanup bundle
     runs-on: ubuntu-latest
