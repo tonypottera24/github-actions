@@ -1,0 +1,33 @@
+name: Set up Node.js with npm caching
+description: Install the project-selected Node.js version and cache npm downloads.
+inputs:
+  node-version-file:
+    description: Path to the project's Node.js version file relative to the checkout.
+    required: true
+  cache-dependency-path:
+    description: Path to the npm lockfile relative to the checkout.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Require the project version file and lockfile
+      shell: bash
+      env:
+        NODE_VERSION_FILE: ${{ inputs.node-version-file }}
+        LOCKFILE: ${{ inputs.cache-dependency-path }}
+      run: |
+        if [[ ! -f "$NODE_VERSION_FILE" ]] || ! grep -q -- '[^[:space:]]' "$NODE_VERSION_FILE"; then
+          echo '::error::Provide a nonempty node-version-file.'
+          exit 1
+        fi
+        if [[ ! -f "$LOCKFILE" || ! -s "$LOCKFILE" ]]; then
+          echo '::error::Provide the npm lockfile as cache-dependency-path.'
+          exit 1
+        fi
+
+    - name: Set up Node.js and the npm cache
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: ${{ inputs.node-version-file }}
+        cache: npm
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}

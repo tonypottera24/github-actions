@@ -9,6 +9,22 @@ permissions:
   contents: read
 
 jobs:
+  node-setup:
+    name: Node setup smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/setup-node
+        with:
+          node-version-file: .nvmrc
+          cache-dependency-path: actions/clean-rust-cache/package-lock.json
+      - name: Verify the selected Node.js and install locked dependencies
+        run: |
+          test "$(node --version)" = "v$(cat .nvmrc)"
+          npm ci --prefix actions/clean-rust-cache
+
   rust-setup:
     name: Rust setup smoke
     runs-on: ubuntu-latest

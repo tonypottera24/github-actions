@@ -1,5 +1,20 @@
 # GitHub Actions
 
+## Set up Node.js
+
+Use `actions/setup-node` after checkout. Pass the project's Node.js version file
+and npm lockfile as paths relative to the checkout. The action installs Node.js
+and restores npm downloads. Run `npm ci` in the application directory.
+
+```yaml
+- name: Set up Node.js
+  uses: tonypottera24/github-actions/actions/setup-node@FULL_COMMIT_SHA
+  with:
+    node-version-file: .nvmrc
+    cache-dependency-path: package-lock.json
+- run: npm ci
+```
+
 ## Set up Rust
 
 Use `actions/setup-rust` after checking out the caller repository on a runner
