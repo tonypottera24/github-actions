@@ -86,3 +86,19 @@ caller's lockfiles and exports `TF_PLUGIN_CACHE_DIR`.
 
 For jobs that initialize different Terraform roots, set `cache-scope` and
 `cache-lockfiles` to identify the provider set that the job actually uses.
+
+## Run Rust coverage
+
+After installing Rust and the pinned coverage tools, use `actions/run-rust-coverage`
+to run the caller's locked Cargo tests and append the coverage summary.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/run-rust-coverage@FULL_COMMIT_SHA
+  with:
+    arguments: '["--workspace", "--all-targets"]'
+```
+
+Use `workspace` for a Cargo workspace in a subdirectory. For a repository
+validation script that already measures and checks coverage, set `mode: script`
+and provide a workspace-relative `script`. In `mode: report`, the action
+summarizes profiles from a preceding suite in the same job.
