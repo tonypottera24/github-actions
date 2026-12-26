@@ -51,3 +51,20 @@ configuration.
 Workflows that prepare Rust inside a CI image can call `actions/rust-cache`
 with the image's compiler identity, workspace and Cargo home. This is the same
 cache implementation used by `actions/setup-rust`.
+
+## Set up Rust coverage
+
+Use `actions/setup-rust-coverage` on a Linux x86-64 runner with Python 3 and
+rustup. The action adds `llvm-tools-preview` to the workspace's active toolchain,
+checks the release archive's SHA-256, and puts the verified
+`cargo-llvm-cov 0.9.1` on `PATH`. Use the same workspace for Rust setup and
+coverage.
+
+```yaml
+- name: Set up Rust
+  uses: tonypottera24/github-actions/actions/setup-rust@FULL_COMMIT_SHA
+- name: Set up Rust coverage
+  uses: tonypottera24/github-actions/actions/setup-rust-coverage@FULL_COMMIT_SHA
+- name: Measure test coverage
+  run: cargo llvm-cov --locked
+```
