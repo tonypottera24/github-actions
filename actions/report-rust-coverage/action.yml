@@ -1,0 +1,22 @@
+name: Report Rust coverage
+description: Publish the Markdown summary of evaluated Rust coverage results.
+inputs:
+  report:
+    description: Checkout-relative path to the evaluated JSON report.
+    default: coverage/summary.json
+  scope-note:
+    description: Optional note describing the coverage measurement scope.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Write the Markdown report and job summary
+      shell: bash
+      env:
+        RUST_COVERAGE_REPORT: ${{ inputs.report }}
+        RUST_COVERAGE_SCOPE_NOTE: ${{ inputs.scope-note }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/coverage_report.py" --format rust
+        --workspace "$GITHUB_WORKSPACE"
+        --report "$RUST_COVERAGE_REPORT"
+        --scope-note "$RUST_COVERAGE_SCOPE_NOTE"

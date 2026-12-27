@@ -16,7 +16,7 @@ runs:
         NODE_COVERAGE_REPORT: ${{ inputs.report }}
         NODE_COVERAGE_SCOPE_NOTE: ${{ inputs.scope-note }}
       run: >-
-        python3 -I "$GITHUB_ACTION_PATH/../../lib/node_coverage_report.py"
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/coverage_report.py" --format node
         --workspace "$GITHUB_WORKSPACE"
         --report "$NODE_COVERAGE_REPORT"
         --scope-note "$NODE_COVERAGE_SCOPE_NOTE"
