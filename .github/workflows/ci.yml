@@ -79,6 +79,20 @@ jobs:
         working-directory: .github/fixtures/setup-rust
         run: cargo llvm-cov report --locked --summary-only --fail-under-lines 1 --fail-under-functions 1
 
+      - name: Publish an evaluated Rust coverage report
+        uses: ./actions/report-rust-coverage
+        with:
+          report: .github/fixtures/report-rust-coverage.json
+          scope-note: The fixture supplies separate stage totals.
+
+      - name: Check the generated Rust coverage Markdown
+        run: |
+          report=.github/fixtures/report-rust-coverage.md
+          grep -Fx '| unit-overall | unit | 75.00% | 70.00% | 100.00% | 90.00% |' "$report"
+          grep -Fx '| postgres-overall | postgres | 83.33% | 85.00% | 90.00% | 80.00% |' "$report"
+          grep -Fx '| combined-overall | combined | 90.00% | 85.00% | 100.00% | 95.00% |' "$report"
+          grep -Fx -- '- FAILED: postgres-overall lines: 83.33% is below 85%' "$report"
+
   cache-cleanup:
     name: Cache cleanup bundle
     runs-on: ubuntu-latest

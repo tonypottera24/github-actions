@@ -103,6 +103,25 @@ validation script that already measures and checks coverage, set `mode: script`
 and provide a workspace-relative `script`. In `mode: report`, the action
 summarizes profiles from a preceding suite in the same job.
 
+## Report evaluated Rust coverage
+
+Use `actions/report-rust-coverage` after the caller writes an evaluated Rust
+coverage report. It creates a sibling Markdown file and appends the same
+content to the job summary.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/report-rust-coverage@FULL_COMMIT_SHA
+  with:
+    report: coverage/summary.json
+```
+
+The JSON report supplies the suite, source revision, elapsed seconds, coverage
+gates, and error messages. Each gate supplies its name, report stage, and
+measured percentage and minimum for both lines and functions. The caller owns
+profile collection, report exports, and gate outcomes. Pass `scope-note` to
+describe the measurement scope. [`render_summary`](lib/rust_coverage_summary.py)
+can format the same report for local tooling.
+
 ## Report Node.js coverage
 
 Use `actions/report-node-coverage` after the caller's coverage step writes its

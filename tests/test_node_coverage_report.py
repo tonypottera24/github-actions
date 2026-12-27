@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lib.node_coverage_report import render_summary, write_summary
+from lib.coverage_report import write_summary
+from lib.node_coverage_report import render_summary
 
 FIXTURE = Path(__file__).resolve().parents[1] / ".github/fixtures/report-node-coverage.json"
 
@@ -17,7 +18,7 @@ class NodeCoverageReportTests(unittest.TestCase):
             step_summary = workspace / "job-summary.md"
             step_summary.write_text("Earlier summary\n")
             with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(step_summary)}):
-                write_summary(workspace, Path("summary.json"))
+                write_summary(workspace, Path("summary.json"), render_summary)
 
             markdown = (workspace / "summary.md").read_text()
             self.assertIn("- FAILED: overall lines: 83.33% is below 85%", markdown)
@@ -31,7 +32,7 @@ class NodeCoverageReportTests(unittest.TestCase):
             (root / "summary.json").write_bytes(FIXTURE.read_bytes())
 
             with self.assertRaisesRegex(ValueError, "inside the checkout"):
-                write_summary(workspace, Path("../summary.json"))
+                write_summary(workspace, Path("../summary.json"), render_summary)
             self.assertFalse((root / "summary.md").exists())
 
     def test_render_summary_displays_measured_coverage_and_failed_gates(self):
