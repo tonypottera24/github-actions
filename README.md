@@ -103,6 +103,16 @@ validation script that already measures and checks coverage, set `mode: script`
 and provide a workspace-relative `script`. In `mode: report`, the action
 summarizes profiles from a preceding suite in the same job.
 
+## Format Node.js coverage summaries
+
+Pin [`lib/node_coverage_report.py`](lib/node_coverage_report.py) to a reviewed
+commit and use `render_summary(report, scope_note=...)` with coverage results
+already evaluated by the caller. The report supplies the tool, runtime, source
+revision, test count, elapsed seconds, coverage gates, and error messages. Each
+gate supplies its name and the measured percentage and minimum for both lines
+and functions. The caller runs tests, chooses the gates, and publishes the
+returned Markdown.
+
 ## Specification validation
 
 Pin [`lib/spec_validation.py`](lib/spec_validation.py) to a reviewed commit and
