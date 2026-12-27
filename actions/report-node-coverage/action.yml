@@ -1,0 +1,22 @@
+name: Report Node.js coverage
+description: Publish the Markdown summary of an evaluated Node.js coverage report.
+inputs:
+  report:
+    description: Checkout-relative path to the evaluated JSON report.
+    default: coverage/summary.json
+  scope-note:
+    description: Optional note describing the coverage measurement scope.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Write the Markdown report and job summary
+      shell: bash
+      env:
+        NODE_COVERAGE_REPORT: ${{ inputs.report }}
+        NODE_COVERAGE_SCOPE_NOTE: ${{ inputs.scope-note }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/node_coverage_report.py"
+        --workspace "$GITHUB_WORKSPACE"
+        --report "$NODE_COVERAGE_REPORT"
+        --scope-note "$NODE_COVERAGE_SCOPE_NOTE"

@@ -24,6 +24,15 @@ jobs:
         run: |
           test "$(node --version)" = "v$(cat .nvmrc)"
           npm ci --prefix actions/clean-rust-cache
+      - name: Publish an evaluated coverage report
+        uses: ./actions/report-node-coverage
+        with:
+          report: .github/fixtures/report-node-coverage.json
+          scope-note: Fixture coverage includes all source.
+      - name: Check the generated coverage Markdown
+        run: |
+          grep -Fx '| overall | 83.33% | 85.00% | 100.00% | 90.00% |' .github/fixtures/report-node-coverage.md
+          grep -Fx -- '- FAILED: overall lines: 83.33% is below 85%' .github/fixtures/report-node-coverage.md
 
   rust-setup:
     name: Rust setup smoke

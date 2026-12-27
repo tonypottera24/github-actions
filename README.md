@@ -103,15 +103,24 @@ validation script that already measures and checks coverage, set `mode: script`
 and provide a workspace-relative `script`. In `mode: report`, the action
 summarizes profiles from a preceding suite in the same job.
 
-## Format Node.js coverage summaries
+## Report Node.js coverage
 
-Pin [`lib/node_coverage_report.py`](lib/node_coverage_report.py) to a reviewed
-commit and use `render_summary(report, scope_note=...)` with coverage results
-already evaluated by the caller. The report supplies the tool, runtime, source
-revision, test count, elapsed seconds, coverage gates, and error messages. Each
-gate supplies its name and the measured percentage and minimum for both lines
-and functions. The caller runs tests, chooses the gates, and publishes the
-returned Markdown.
+Use `actions/report-node-coverage` after the caller's coverage step writes its
+evaluated JSON report. It creates a sibling Markdown file and appends that
+Markdown to the job summary.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/report-node-coverage@FULL_COMMIT_SHA
+  with:
+    report: coverage/summary.json
+```
+
+The report supplies the tool, runtime, source revision, test count, elapsed
+seconds, coverage gates, and error messages. Each gate supplies its name and the
+measured percentage and minimum for both lines and functions. The caller owns
+test execution and gate results. Pass `scope-note` to describe the measurement
+scope. [`render_summary`](lib/node_coverage_report.py) is also available to local
+reporting tools.
 
 ## Specification validation
 
