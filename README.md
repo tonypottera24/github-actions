@@ -102,3 +102,12 @@ Use `workspace` for a Cargo workspace in a subdirectory. For a repository
 validation script that already measures and checks coverage, set `mode: script`
 and provide a workspace-relative `script`. In `mode: report`, the action
 summarizes profiles from a preceding suite in the same job.
+
+## Specification validation
+
+Pin [`lib/spec_validation.py`](lib/spec_validation.py) to a reviewed commit and
+copy it alongside the consuming specification checker for offline validation.
+The library checks catalog structure, local Markdown links, adoption manifests,
+and the common PR declaration fields. The caller supplies its identifier
+patterns, approved impact values, and trusted repository names. It applies its
+own evidence URL rules, required adoptions, and workflow pin checks.
