@@ -1,0 +1,15 @@
+{
+  "tool": "c8",
+  "runtime": "v26.0.0",
+  "tests": 4,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "seconds": 1.23,
+  "gates": [
+    {
+      "name": "overall",
+      "lines": {"percent": 83.33, "minimum": 85},
+      "functions": {"percent": 100, "minimum": 90}
+    }
+  ],
+  "errors": ["overall lines: 83.33% is below 85%"]
+}
