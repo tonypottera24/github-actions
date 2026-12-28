@@ -1,0 +1,40 @@
+name: Merge LLVM coverage
+description: Verify coverage inputs, merge LLVM profiles, and export coverage reports.
+inputs:
+  manifest:
+    description: Checkout-relative JSON file listing the expected profile and object digests.
+    required: true
+  llvm-bin:
+    description: Directory containing the LLVM tools matching the instrumented build.
+    required: true
+  output-directory:
+    description: New directory for the merged profile and reports, relative to the checkout.
+    required: true
+  title:
+    description: Title for the HTML coverage report.
+    default: ''
+outputs:
+  profile:
+    description: Absolute path to the indexed LLVM profile.
+    value: ${{ steps.merge.outputs.profile }}
+  summary:
+    description: Absolute path to the LLVM JSON summary.
+    value: ${{ steps.merge.outputs.summary }}
+runs:
+  using: composite
+  steps:
+    - name: Verify and merge the selected coverage inputs
+      id: merge
+      shell: bash
+      env:
+        LLVM_COVERAGE_MANIFEST: ${{ inputs.manifest }}
+        LLVM_COVERAGE_BIN: ${{ inputs.llvm-bin }}
+        LLVM_COVERAGE_OUTPUT: ${{ inputs.output-directory }}
+        LLVM_COVERAGE_TITLE: ${{ inputs.title }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/llvm_coverage.py"
+        --workspace "$GITHUB_WORKSPACE"
+        --manifest "$LLVM_COVERAGE_MANIFEST"
+        --llvm-bin "$LLVM_COVERAGE_BIN"
+        --output-directory "$LLVM_COVERAGE_OUTPUT"
+        --title "$LLVM_COVERAGE_TITLE"

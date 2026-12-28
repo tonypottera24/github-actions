@@ -103,6 +103,30 @@ validation script that already measures and checks coverage, set `mode: script`
 and provide a workspace-relative `script`. In `mode: report`, the action
 summarizes profiles from a preceding suite in the same job.
 
+## Merge LLVM coverage
+
+Use `actions/merge-llvm-coverage` after collecting the profiles and instrumented
+objects for one report. Supply a checkout-relative JSON manifest with
+`version: 1` and two maps, `profiles` and `objects`. Each map uses paths relative
+to the checkout as keys and the expected lowercase SHA-256 digest as its value.
+Profiles can be LLVM raw profiles or indexed profiles. Objects can be
+instrumented executables or coverage mapping objects.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/merge-llvm-coverage@FULL_COMMIT_SHA
+  with:
+    manifest: coverage-inputs.json
+    llvm-bin: ${{ steps.toolchain.outputs.llvm-bin }}
+    output-directory: merged-coverage
+```
+
+Build the manifest from the expected artifacts for the selected test run and
+verify their build identity in the calling workflow. Supply the LLVM tools
+matching that build. The Action verifies every declared digest, merges the
+profiles with `llvm-profdata`, and uses `llvm-cov` to write `coverage.profdata`,
+`summary.json`, `coverage.txt`, and `html/index.html` in the new directory. The
+caller selects the test groups and evaluates the coverage gates.
+
 ## Report evaluated Rust coverage
 
 Use `actions/report-rust-coverage` after the caller writes an evaluated Rust

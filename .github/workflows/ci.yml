@@ -79,6 +79,78 @@ jobs:
         working-directory: .github/fixtures/setup-rust
         run: cargo llvm-cov report --locked --summary-only --fail-under-lines 1 --fail-under-functions 1
 
+      - name: Prepare raw and indexed profiles for one instrumented executable
+        id: llvm-probe
+        working-directory: .github/fixtures/setup-rust
+        run: |
+          probe=target/llvm-merge-probe
+          mkdir -p "$probe"
+          cat > "$probe/probe.rs" <<'RS'
+          #[inline(never)]
+          fn first() { println!("first"); }
+
+          #[inline(never)]
+          fn second() { println!("second"); }
+
+          fn main() {
+              if std::env::args().nth(1).as_deref() == Some("first") {
+                  first();
+              } else {
+                  second();
+              }
+          }
+          RS
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          llvm_bin="$(rustc --print sysroot)/lib/rustlib/$host/bin"
+          echo "bin=$llvm_bin" >> "$GITHUB_OUTPUT"
+          rustc -C instrument-coverage "$probe/probe.rs" -o "$probe/probe"
+          LLVM_PROFILE_FILE="$probe/first.profraw" "$probe/probe" first
+          LLVM_PROFILE_FILE="$probe/second.profraw" "$probe/probe" second
+          "$llvm_bin/llvm-profdata" merge "$probe/second.profraw" -o "$probe/second.profdata"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          workspace = Path(os.environ["GITHUB_WORKSPACE"])
+          probe = Path("target/llvm-merge-probe").resolve()
+          def files(names):
+              return {str(path.relative_to(workspace)): hashlib.sha256(path.read_bytes()).hexdigest()
+                      for path in (probe / name for name in names)}
+
+          (probe / "inputs.json").write_text(json.dumps({
+              "version": 1,
+              "profiles": files(("first.profraw", "second.profdata")),
+              "objects": files(("probe",)),
+          }))
+          PY
+
+      - name: Merge and export the verified coverage
+        id: merged-coverage
+        uses: ./actions/merge-llvm-coverage
+        with:
+          manifest: .github/fixtures/setup-rust/target/llvm-merge-probe/inputs.json
+          llvm-bin: ${{ steps.llvm-probe.outputs.bin }}
+          output-directory: .github/fixtures/setup-rust/target/llvm-merge-probe/report
+
+      - name: Verify both execution paths are covered
+        env:
+          COVERAGE_SUMMARY: ${{ steps.merged-coverage.outputs.summary }}
+          COVERAGE_PROFILE: ${{ steps.merged-coverage.outputs.profile }}
+        run: |
+          test -s "$COVERAGE_PROFILE"
+          test -s "$(dirname "$COVERAGE_SUMMARY")/html/index.html"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          data = json.loads(Path(os.environ["COVERAGE_SUMMARY"]).read_text())
+          functions = data["data"][0]["totals"]["functions"]
+          assert functions["count"] == functions["covered"] == 3, functions
+          PY
+
       - name: Publish an evaluated Rust coverage report
         uses: ./actions/report-rust-coverage
         with:
