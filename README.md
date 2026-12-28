@@ -126,6 +126,8 @@ matching that build. The Action verifies every declared digest, merges the
 profiles with `llvm-profdata`, and uses `llvm-cov` to write `coverage.profdata`,
 `summary.json`, `coverage.txt`, and `html/index.html` in the new directory. The
 caller selects the test groups and evaluates the coverage gates.
+Set `export-reports: 'false'` when the caller already has a reporting step and
+only needs the verified, merged profile.
 
 ## Report evaluated Rust coverage
 

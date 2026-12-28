@@ -74,7 +74,7 @@ def export_coverage(cov, objects, report_directory, title):
     subprocess.run(html, check=True)
 
 
-def run(workspace, manifest_path, llvm_bin, output_directory, *, title=""):
+def run(workspace, manifest_path, llvm_bin, output_directory, *, export_reports=True, title=""):
     workspace = workspace.resolve(strict=True)
     manifest = json.loads(
         workspace_path(workspace, manifest_path).read_text(encoding="utf-8"),
@@ -91,7 +91,8 @@ def run(workspace, manifest_path, llvm_bin, output_directory, *, title=""):
     llvm_bin = (workspace / llvm_bin).resolve(strict=True)
     profdata = llvm_bin / "llvm-profdata"
     cov = llvm_bin / "llvm-cov"
-    for tool in (profdata, cov):
+    tools = (profdata, cov) if export_reports else (profdata,)
+    for tool in tools:
         if not tool.is_file() or not os.access(tool, os.X_OK):
             raise ValueError(f"Missing executable LLVM tool: {tool}")
 
@@ -103,7 +104,8 @@ def run(workspace, manifest_path, llvm_bin, output_directory, *, title=""):
         report_directory = Path(temporary) / "report"
         report_directory.mkdir()
         merge_profiles(profdata, profiles, report_directory / "coverage.profdata")
-        export_coverage(cov, objects, report_directory, title)
+        if export_reports:
+            export_coverage(cov, objects, report_directory, title)
         if output.exists():
             raise ValueError(f"Coverage output directory already exists: {output_directory}")
         report_directory.rename(output)
@@ -116,17 +118,20 @@ def main():
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--llvm-bin", required=True, type=Path)
     parser.add_argument("--output-directory", required=True, type=Path)
+    parser.add_argument("--export-reports", choices=("true", "false"), default="true")
     parser.add_argument("--title", default="")
     args = parser.parse_args()
+    export_reports = args.export_reports == "true"
     try:
         output = run(args.workspace, args.manifest, args.llvm_bin,
-                     args.output_directory, title=args.title)
+                     args.output_directory, export_reports=export_reports, title=args.title)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error)) from None
     if github_output := os.environ.get("GITHUB_OUTPUT"):
         with open(github_output, "a", encoding="utf-8") as file:
             file.write(f"profile={output / 'coverage.profdata'}\n")
-            file.write(f"summary={output / 'summary.json'}\n")
+            if export_reports:
+                file.write(f"summary={output / 'summary.json'}\n")
     print(f"LLVM coverage written to {output}")
 
 

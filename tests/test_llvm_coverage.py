@@ -36,8 +36,8 @@ class LLVMCoverageTests(unittest.TestCase):
         file.write_bytes(data)
         return file
 
-    def run_coverage(self):
-        return coverage.run(self.workspace, Path("inputs.json"), Path("llvm"), Path("report"))
+    def run_coverage(self, **options):
+        return coverage.run(self.workspace, Path("inputs.json"), Path("llvm"), Path("report"), **options)
 
     def test_merge_uses_all_declared_objects_and_native_exports(self):
         other = self.write("z-mapping", b"mapping")
@@ -67,6 +67,18 @@ class LLVMCoverageTests(unittest.TestCase):
             self.assertIn(f"-object={other}", command)
         self.assertEqual({p.name for p in self.output.iterdir()},
                          {"coverage.profdata", "coverage.txt", "summary.json", "html"})
+
+    def test_profile_only_uses_no_report_tools(self):
+        (self.workspace / "llvm/llvm-cov").unlink()
+
+        def execute(args, **kwargs):
+            self.assertEqual(args[1], "merge")
+            Path(args[-1]).write_bytes(b"indexed profile")
+
+        with patch.object(coverage.subprocess, "run", side_effect=execute) as command:
+            self.assertEqual(self.run_coverage(export_reports=False), self.output)
+            command.assert_called_once()
+        self.assertEqual([p.name for p in self.output.iterdir()], ["coverage.profdata"])
 
     def test_missing_or_modified_inputs_fail_before_llvm_runs(self):
         for change, message in (("modify", "digest differs"), ("remove", "Missing coverage input")):
