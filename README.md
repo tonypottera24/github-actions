@@ -27,6 +27,31 @@ and restores npm downloads. Run `npm ci` in the application directory.
 - run: npm ci
 ```
 
+## Check Node.js quality
+
+Use `actions/check-node-quality` after installing the project's Node.js version
+and running `npm ci`. Declare an exact Node.js version in `.nvmrc` and exact
+stable ESLint and Prettier development dependencies in `package.json`. The
+action checks the installed versions against the manifest and npm lockfile, then
+runs both project scripts:
+
+| Script | Command |
+| --- | --- |
+| `format:check` | `prettier --check .` |
+| `lint` | `eslint . --max-warnings 0` |
+
+Keep the settings and `.prettierignore` in the project directory. The default
+config paths are `eslint.config.mjs` and `.prettierrc.json`. Pass the project's
+paths when it uses different filenames.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/check-node-quality@FULL_COMMIT_SHA
+  with:
+    directory: site
+    eslint-config: eslint.config.js
+    prettier-config: .prettierrc.mjs
+```
+
 ## Set up Rust
 
 Use `actions/setup-rust` after checking out the caller repository on a runner

@@ -48,6 +48,8 @@ jobs:
         run: |
           test "$(node --version)" = "v$(cat .nvmrc)"
           npm ci --prefix actions/clean-rust-cache
+      - name: Test the Node.js quality contract
+        run: node --test tests/test_node_quality.mjs
       - name: Publish an evaluated coverage report
         uses: ./actions/report-node-coverage
         with:

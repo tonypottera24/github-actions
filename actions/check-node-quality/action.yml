@@ -1,0 +1,22 @@
+name: Check Node.js quality
+description: Verify the installed Node.js and npm tools, then run the project's formatting and lint checks.
+inputs:
+  directory:
+    description: Node.js project directory relative to the checkout.
+    default: .
+  eslint-config:
+    description: Required ESLint configuration file relative to the project.
+    default: eslint.config.mjs
+  prettier-config:
+    description: Required Prettier configuration file relative to the project.
+    default: .prettierrc.json
+runs:
+  using: composite
+  steps:
+    - name: Verify Node.js and run formatting and lint
+      shell: bash
+      env:
+        QUALITY_DIRECTORY: ${{ inputs.directory }}
+        ESLINT_CONFIG: ${{ inputs.eslint-config }}
+        PRETTIER_CONFIG: ${{ inputs.prettier-config }}
+      run: node "$GITHUB_ACTION_PATH/check.mjs"
