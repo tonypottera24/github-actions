@@ -1,9 +1,12 @@
 name: Run Flutter coverage
-description: Run a locked Flutter project's tests and publish an LCOV report and job summary.
+description: Analyze a locked Flutter project when requested, run its tests, and publish LCOV coverage.
 inputs:
   workspace:
     description: Flutter project directory relative to the caller checkout.
     default: .
+  analyze:
+    description: Run flutter analyze before measuring coverage.
+    default: 'false'
 outputs:
   lcov:
     description: Path to the LCOV report produced by this invocation.
@@ -28,9 +31,10 @@ runs:
         cache: 'true'
         pub-cache: 'true'
 
-    - name: Run the tests and publish coverage
+    - name: Check the project and publish test coverage
       id: measure
       shell: bash
       env:
         FLUTTER_PROJECT: ${{ inputs.workspace }}
-      run: python3 -I "$GITHUB_ACTION_PATH/run.py" measure
+        FLUTTER_ANALYZE: ${{ inputs.analyze }}
+      run: python3 -I "$GITHUB_ACTION_PATH/run.py" measure --analyze "$FLUTTER_ANALYZE"
