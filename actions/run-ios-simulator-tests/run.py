@@ -1,12 +1,39 @@
 """Run a caller's test script on a disposable iOS simulator."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 from uuid import UUID
+
+
+def installed_iphone():
+    sdk = subprocess.check_output(
+        ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True, timeout=30
+    ).strip()
+    inventory = subprocess.check_output(
+        ["xcrun", "simctl", "list", "runtimes", "--json"], text=True, timeout=60
+    )
+    sdk_major_minor = tuple(map(int, sdk.split(".")[:2]))
+    candidates = []
+    for runtime in json.loads(inventory)["runtimes"]:
+        if runtime["platform"] != "iOS" or not runtime["isAvailable"]:
+            continue
+        version = tuple(map(int, runtime["version"].split(".")))
+        if version[:2] > sdk_major_minor:
+            continue
+        supported_devices = runtime["supportedDeviceTypes"]
+        iphone = next((device for device in supported_devices if device["productFamily"] == "iPhone"), None)
+        if iphone:
+            candidates.append((version, iphone["identifier"], runtime["identifier"]))
+
+    if not candidates:
+        raise ValueError(f"No available installed iPhone simulator runtime for the iOS {sdk} SDK")
+    _, device_type, runtime = max(candidates, key=lambda candidate: candidate[0])
+    return device_type, runtime
 
 
 def run(checkout, script, device_type, runtime, results_root, github_output=None):
@@ -22,6 +49,7 @@ def run(checkout, script, device_type, runtime, results_root, github_output=None
             print(f"results={results}", file=output)
 
     simctl = ["xcrun", "simctl"]
+    print(f"Creating iOS simulator: {device_type} on {runtime}", flush=True)
     device = subprocess.check_output(
         [*simctl, "create", results.name, device_type, runtime],
         text=True,
@@ -51,18 +79,21 @@ def run(checkout, script, device_type, runtime, results_root, github_output=None
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device-type", required=True)
-    parser.add_argument("--runtime", required=True)
+    parser.add_argument("--device-type")
+    parser.add_argument("--runtime")
     parser.add_argument("--test-script", type=Path, required=True)
     parser.add_argument("--results-root", type=Path, default=os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
     args = parser.parse_args()
+    if bool(args.device_type) != bool(args.runtime):
+        parser.error("--device-type and --runtime must be supplied together")
     github_output = os.environ.get("GITHUB_OUTPUT")
     try:
+        device_type, runtime = (args.device_type, args.runtime) if args.runtime else installed_iphone()
         run(
             Path(os.environ.get("GITHUB_WORKSPACE", ".")),
             args.test_script,
-            args.device_type,
-            args.runtime,
+            device_type,
+            runtime,
             args.results_root,
             Path(github_output) if github_output else None,
         )
