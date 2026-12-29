@@ -9,6 +9,28 @@ permissions:
   contents: read
 
 jobs:
+  flutter-coverage:
+    name: Flutter coverage smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./actions/run-flutter-coverage
+        id: coverage
+        with:
+          workspace: .github/fixtures/run-flutter-coverage
+      - name: Verify the measured Dart source and the coverage summary
+        shell: bash
+        env:
+          LCOV: ${{ steps.coverage.outputs.lcov }}
+          SUMMARY: ${{ steps.coverage.outputs.summary }}
+        run: |
+          grep -Fx 'SF:lib/sign.dart' "$LCOV"
+          grep -Fx 'DA:3,0' "$LCOV"
+          grep -Fx '| Lines | 2 | 3 | 66.67% |' "$SUMMARY"
+          grep -Fx '| Branches | 1 | 2 | 50.00% |' "$SUMMARY"
+
   node-setup:
     name: Node setup smoke
     runs-on: ubuntu-latest
