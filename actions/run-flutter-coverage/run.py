@@ -1,4 +1,4 @@
-"""Run the caller's locked Flutter tests and summarize the resulting LCOV."""
+"""Check a locked Flutter project and summarize its test coverage."""
 
 import argparse
 import json
@@ -32,12 +32,15 @@ def read_project(checkout, relative_path):
     return directory, version
 
 
-def measure(directory, version, output_directory):
+def measure(directory, version, output_directory, *, analyze=False):
     tool = ["flutter", "--no-version-check"]
     installed = subprocess.check_output([*tool, "--version", "--machine"], cwd=directory, text=True)
     if json.loads(installed).get("frameworkVersion") != version:
         raise ValueError(f"Installed Flutter does not match the .fvmrc version {version}")
     subprocess.run([*tool, "pub", "get", "--enforce-lockfile"], cwd=directory, check=True)
+
+    if analyze:
+        subprocess.run([*tool, "analyze", "--no-pub"], cwd=directory, check=True)
 
     report_directory = Path(tempfile.mkdtemp(prefix="flutter-coverage-", dir=output_directory))
     lcov = report_directory / "lcov.info"
@@ -56,6 +59,7 @@ def measure(directory, version, output_directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("prepare", "measure"))
+    parser.add_argument("--analyze", choices=("true", "false"), default="false")
     args = parser.parse_args()
     try:
         directory, version = read_project(
@@ -64,7 +68,9 @@ def main():
         if args.mode == "prepare":
             outputs = {"version": version}
         else:
-            outputs = measure(directory, version, Path(os.environ["RUNNER_TEMP"]))
+            outputs = measure(
+                directory, version, Path(os.environ["RUNNER_TEMP"]), analyze=args.analyze == "true"
+            )
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             for name, value in outputs.items():
                 print(f"{name}={value}", file=output)

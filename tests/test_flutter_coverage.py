@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from lib.flutter_coverage_report import render_summary
 
@@ -81,10 +81,34 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
 
             with (
                 patch.object(runner.subprocess, "check_output", return_value='{"frameworkVersion":"3.50.4"}'),
-                patch.object(runner.subprocess, "run", side_effect=run_flutter),
+                patch.object(runner.subprocess, "run", side_effect=run_flutter) as run,
                 patch.object(runner, "append_step_summary") as publish,
                 self.assertRaises(subprocess.CalledProcessError),
             ):
                 runner.measure(directory, "3.50.4", directory)
+            self.assertEqual([invocation.args[0][2] for invocation in run.call_args_list], ["pub", "test"])
             publish.assert_not_called()
             self.assertFalse(list(directory.glob("*/summary.md")))
+
+    def test_requested_analysis_failure_stops_before_tests_and_coverage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            tool = ["flutter", "--no-version-check"]
+            failure = subprocess.CalledProcessError(1, "flutter analyze")
+            with (
+                patch.object(runner.subprocess, "check_output", return_value='{"frameworkVersion":"3.50.4"}'),
+                patch.object(runner.subprocess, "run", side_effect=[None, failure]) as run,
+                patch.object(runner, "append_step_summary") as publish,
+                self.assertRaises(subprocess.CalledProcessError),
+            ):
+                runner.measure(directory, "3.50.4", directory, analyze=True)
+
+            self.assertEqual(
+                run.call_args_list,
+                [
+                    call([*tool, "pub", "get", "--enforce-lockfile"], cwd=directory, check=True),
+                    call([*tool, "analyze", "--no-pub"], cwd=directory, check=True),
+                ],
+            )
+            publish.assert_not_called()
+            self.assertEqual(list(directory.iterdir()), [])
