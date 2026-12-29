@@ -2,11 +2,11 @@ name: Run iOS simulator tests
 description: Run a project's test script on a fresh iOS simulator and expose its results.
 inputs:
   device-type:
-    description: Installed iOS simulator device type identifier from simctl list devicetypes.
-    required: true
+    description: Installed iOS simulator device type identifier. Supply with runtime or omit both to select an installed iPhone.
+    required: false
   runtime:
-    description: Installed iOS simulator runtime identifier from simctl list runtimes.
-    required: true
+    description: Installed iOS simulator runtime identifier. Supply with device-type or omit both to select an installed iPhone.
+    required: false
   test-script:
     description: Bash test script relative to the caller checkout.
     required: true

@@ -232,18 +232,21 @@ The caller chooses artifact retention and any coverage thresholds.
 ## Run iOS simulator tests
 
 Call `actions/run-ios-simulator-tests` after checkout on a macOS runner with
-Xcode, Python 3, and the caller's iOS runtime installed. The caller selects Xcode
-and handles project dependencies, build settings, and test cases. Use the
-identifiers from `xcrun simctl list devicetypes` and `xcrun simctl list runtimes`.
+Xcode, Python 3, and an iOS simulator runtime installed. By default the action
+uses the active Xcode and the newest available installed iOS runtime that
+supports an iPhone and is no newer than the selected simulator SDK's major
+and minor version. The caller handles project dependencies, build settings,
+and test cases.
 
 ```yaml
 - uses: tonypottera24/github-actions/actions/run-ios-simulator-tests@FULL_COMMIT_SHA
   id: ios-tests
   with:
-    device-type: com.apple.CoreSimulator.SimDeviceType.iPhone-17
-    runtime: com.apple.CoreSimulator.SimRuntime.iOS-27-3
     test-script: ios/scripts/test.sh
 ```
+
+For an exact destination, supply both `device-type` and `runtime`, using
+identifiers from `xcrun simctl list devicetypes` and `xcrun simctl list runtimes`.
 
 The action creates and boots a dedicated simulator, then runs the Bash script
 from the caller's checkout with `IOS_SIMULATOR_UDID` and `IOS_TEST_RESULTS_DIR`.
@@ -253,8 +256,9 @@ exits and forwards test failures. Use the `results` output to upload artifacts
 from the workflow.
 
 For local use, run the action's `run.py` from the caller's checkout with
-`--device-type`, `--runtime`, and `--test-script`. Set `--results-root` to place
-the results under an existing directory.
+`--test-script`. The optional `--device-type` and `--runtime` flags select an
+exact destination when supplied together. Set `--results-root` to place the
+results under an existing directory.
 
 ## Specification validation
 
