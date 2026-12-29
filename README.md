@@ -229,6 +229,33 @@ paths when uploading reports. Coverage reflects the Dart files listed in
 the LCOV report, and files never loaded by the test suite may be absent.
 The caller chooses artifact retention and any coverage thresholds.
 
+## Run iOS simulator tests
+
+Call `actions/run-ios-simulator-tests` after checkout on a macOS runner with
+Xcode, Python 3, and the caller's iOS runtime installed. The caller selects Xcode
+and handles project dependencies, build settings, and test cases. Use the
+identifiers from `xcrun simctl list devicetypes` and `xcrun simctl list runtimes`.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/run-ios-simulator-tests@FULL_COMMIT_SHA
+  id: ios-tests
+  with:
+    device-type: com.apple.CoreSimulator.SimDeviceType.iPhone-17
+    runtime: com.apple.CoreSimulator.SimRuntime.iOS-27-3
+    test-script: ios/scripts/test.sh
+```
+
+The action creates and boots a dedicated simulator, then runs the Bash script
+from the caller's checkout with `IOS_SIMULATOR_UDID` and `IOS_TEST_RESULTS_DIR`.
+Pass the identifier to `xcodebuild` and write test logs or `.xcresult` bundles
+to the results directory. The action removes its simulator after the script
+exits and forwards test failures. Use the `results` output to upload artifacts
+from the workflow.
+
+For local use, run the action's `run.py` from the caller's checkout with
+`--device-type`, `--runtime`, and `--test-script`. Set `--results-root` to place
+the results under an existing directory.
+
 ## Specification validation
 
 Pin [`lib/spec_validation.py`](lib/spec_validation.py) to a reviewed commit and

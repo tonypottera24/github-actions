@@ -1,0 +1,30 @@
+name: Run iOS simulator tests
+description: Run a project's test script on a fresh iOS simulator and expose its results.
+inputs:
+  device-type:
+    description: Installed iOS simulator device type identifier from simctl list devicetypes.
+    required: true
+  runtime:
+    description: Installed iOS simulator runtime identifier from simctl list runtimes.
+    required: true
+  test-script:
+    description: Bash test script relative to the caller checkout.
+    required: true
+outputs:
+  results:
+    description: Directory assigned to the test script for logs and result bundles.
+    value: ${{ steps.test.outputs.results }}
+runs:
+  using: composite
+  steps:
+    - name: Run tests on a fresh simulator
+      id: test
+      shell: bash
+      env:
+        IOS_SIM_DEVICE_TYPE: ${{ inputs.device-type }}
+        IOS_SIM_RUNTIME: ${{ inputs.runtime }}
+        IOS_SIM_TEST_SCRIPT: ${{ inputs.test-script }}
+      run: |
+        exec python3 -I "$GITHUB_ACTION_PATH/run.py" \
+          --device-type "$IOS_SIM_DEVICE_TYPE" --runtime "$IOS_SIM_RUNTIME" \
+          --test-script "$IOS_SIM_TEST_SCRIPT"
