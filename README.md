@@ -1,5 +1,17 @@
 # GitHub Actions
 
+## Reclaim runner disk space
+
+Use `actions/reclaim-runner-disk` on a disposable Ubuntu runner with
+noninteractive sudo. It removes the preinstalled .NET, Android SDK and Haskell
+toolchains. Call it before setup in jobs that can run without those toolchains.
+The action logs allocated bytes by toolchain and available root filesystem
+bytes before and after cleanup.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/reclaim-runner-disk@FULL_COMMIT_SHA
+```
+
 ## Set up Node.js
 
 Use `actions/setup-node` after checkout. Pass the project's Node.js version file

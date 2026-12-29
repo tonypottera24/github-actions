@@ -1,0 +1,8 @@
+name: Reclaim runner disk space
+description: Remove unused preinstalled toolchains from a disposable Ubuntu runner and report reclaimed space.
+runs:
+  using: composite
+  steps:
+    - name: Reclaim disk used by unused toolchains
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/reclaim.sh"
