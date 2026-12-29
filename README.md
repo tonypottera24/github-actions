@@ -186,9 +186,12 @@ Python 3. The action reads the caller's exact stable Flutter version from
 `.fvmrc`, restores the SDK and pub download caches, installs dependencies
 from `pubspec.lock`, and runs `flutter test` once with coverage enabled.
 Set `workspace` when the Flutter project is inside a subdirectory.
-Set `analyze: 'true'` to run `flutter analyze --no-pub` after dependency setup
-and before running tests. Analysis and tests share the installed SDK and
-dependencies. A failing analysis stops the action before coverage is measured.
+After dependency setup, `format: 'true'` runs
+`dart format --output=none --set-exit-if-changed` on the workspace's `lib/`,
+`test/`, and `integration_test/` directories when present. Set
+`analyze: 'true'` to run `flutter analyze --no-pub` before tests. Both checks
+are optional and share the installed SDK and dependencies. A failed check
+stops the action before coverage is measured.
 
 ```yaml
 - uses: tonypottera24/github-actions/actions/run-flutter-coverage@FULL_COMMIT_SHA

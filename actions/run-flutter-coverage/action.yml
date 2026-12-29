@@ -1,9 +1,12 @@
 name: Run Flutter coverage
-description: Analyze a locked Flutter project when requested, run its tests, and publish LCOV coverage.
+description: Check formatting and analysis when requested, run a locked Flutter project's tests, and publish LCOV coverage.
 inputs:
   workspace:
     description: Flutter project directory relative to the caller checkout.
     default: .
+  format:
+    description: Check Dart formatting in lib, test, and integration_test before analysis and tests.
+    default: 'false'
   analyze:
     description: Run flutter analyze before measuring coverage.
     default: 'false'
@@ -36,5 +39,6 @@ runs:
       shell: bash
       env:
         FLUTTER_PROJECT: ${{ inputs.workspace }}
+        FLUTTER_FORMAT: ${{ inputs.format }}
         FLUTTER_ANALYZE: ${{ inputs.analyze }}
-      run: python3 -I "$GITHUB_ACTION_PATH/run.py" measure --analyze "$FLUTTER_ANALYZE"
+      run: python3 -I "$GITHUB_ACTION_PATH/run.py" measure --format "$FLUTTER_FORMAT" --analyze "$FLUTTER_ANALYZE"
