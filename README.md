@@ -179,6 +179,25 @@ test execution and gate results. Pass `scope-note` to describe the measurement
 scope. [`render_summary`](lib/node_coverage_report.py) is also available to local
 reporting tools.
 
+## Run Flutter coverage
+
+After checkout, call `actions/run-flutter-coverage` on a runner with Bash and
+Python 3. The action reads the caller's exact stable Flutter version from
+`.fvmrc`, restores the SDK and pub download caches, installs dependencies
+from `pubspec.lock`, and runs `flutter test` once with coverage enabled.
+Set `workspace` when the Flutter project is inside a subdirectory.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/run-flutter-coverage@FULL_COMMIT_SHA
+  id: coverage
+```
+
+The action writes line and branch coverage to the job summary. The
+`lcov` and `summary` outputs point to the two files from this run. Use these
+paths when uploading reports. Coverage reflects the Dart files listed in
+the LCOV report, and files never loaded by the test suite may be absent.
+The caller chooses artifact retention and any coverage thresholds.
+
 ## Specification validation
 
 Pin [`lib/spec_validation.py`](lib/spec_validation.py) to a reviewed commit and
