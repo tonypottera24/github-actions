@@ -32,12 +32,21 @@ def read_project(checkout, relative_path):
     return directory, version
 
 
-def measure(directory, version, output_directory, *, analyze=False):
+def measure(directory, version, output_directory, *, check_format=False, analyze=False):
     tool = ["flutter", "--no-version-check"]
     installed = subprocess.check_output([*tool, "--version", "--machine"], cwd=directory, text=True)
     if json.loads(installed).get("frameworkVersion") != version:
         raise ValueError(f"Installed Flutter does not match the .fvmrc version {version}")
     subprocess.run([*tool, "pub", "get", "--enforce-lockfile"], cwd=directory, check=True)
+
+    if check_format:
+        paths = [name for name in ("lib", "test", "integration_test") if (directory / name).is_dir()]
+        if paths:
+            subprocess.run(
+                ["dart", "format", "--output=none", "--set-exit-if-changed", *paths],
+                cwd=directory,
+                check=True,
+            )
 
     if analyze:
         subprocess.run([*tool, "analyze", "--no-pub"], cwd=directory, check=True)
@@ -59,6 +68,7 @@ def measure(directory, version, output_directory, *, analyze=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("prepare", "measure"))
+    parser.add_argument("--format", choices=("true", "false"), default="false")
     parser.add_argument("--analyze", choices=("true", "false"), default="false")
     args = parser.parse_args()
     try:
@@ -69,7 +79,11 @@ def main():
             outputs = {"version": version}
         else:
             outputs = measure(
-                directory, version, Path(os.environ["RUNNER_TEMP"]), analyze=args.analyze == "true"
+                directory,
+                version,
+                Path(os.environ["RUNNER_TEMP"]),
+                check_format=args.format == "true",
+                analyze=args.analyze == "true",
             )
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             for name, value in outputs.items():

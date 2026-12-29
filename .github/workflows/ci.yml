@@ -20,6 +20,7 @@ jobs:
         id: coverage
         with:
           workspace: .github/fixtures/run-flutter-coverage
+          format: 'true'
           analyze: 'true'
       - name: Verify the measured Dart source and the coverage summary
         shell: bash

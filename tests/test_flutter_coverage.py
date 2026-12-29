@@ -90,6 +90,35 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
             publish.assert_not_called()
             self.assertFalse(list(directory.glob("*/summary.md")))
 
+    def test_requested_format_failure_stops_before_analysis_and_coverage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for name in ("lib", "test", "build"):
+                (directory / name).mkdir()
+            formatter = ["dart", "format", "--output=none", "--set-exit-if-changed", "lib", "test"]
+            failure = subprocess.CalledProcessError(1, formatter)
+            with (
+                patch.object(runner.subprocess, "check_output", return_value='{"frameworkVersion":"3.50.4"}'),
+                patch.object(runner.subprocess, "run", side_effect=[None, failure]) as run,
+                patch.object(runner, "append_step_summary") as publish,
+                self.assertRaises(subprocess.CalledProcessError),
+            ):
+                runner.measure(directory, "3.50.4", directory, check_format=True, analyze=True)
+
+            self.assertEqual(
+                run.call_args_list,
+                [
+                    call(
+                        ["flutter", "--no-version-check", "pub", "get", "--enforce-lockfile"],
+                        cwd=directory,
+                        check=True,
+                    ),
+                    call(formatter, cwd=directory, check=True),
+                ],
+            )
+            publish.assert_not_called()
+            self.assertCountEqual([entry.name for entry in directory.iterdir()], ["lib", "test", "build"])
+
     def test_requested_analysis_failure_stops_before_tests_and_coverage(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
