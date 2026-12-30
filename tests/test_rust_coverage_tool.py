@@ -2,15 +2,16 @@ import hashlib
 import importlib.util
 import io
 import os
-from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-
-spec = importlib.util.spec_from_file_location("install_coverage", Path(__file__).parents[1] /
-                                              "actions/setup-rust-coverage/install.py")
+spec = importlib.util.spec_from_file_location(
+    "install_coverage",
+    Path(__file__).parents[1] / "actions/setup-rust-coverage/install.py",
+)
 setup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(setup)
 
@@ -22,9 +23,16 @@ class CoverageToolTests(unittest.TestCase):
             tools = root / "tools"
             tools.mkdir()
             (tools / setup.ARCHIVE).touch()
-            with patch.dict(os.environ, clear=True), patch.object(setup, "unpack") as unpack, \
-                 patch.object(setup.subprocess, "run"), \
-                 patch.object(setup.subprocess, "check_output", return_value=f"cargo-llvm-cov {setup.VERSION}"):
+            with (
+                patch.dict(os.environ, clear=True),
+                patch.object(setup, "unpack") as unpack,
+                patch.object(setup.subprocess, "run"),
+                patch.object(
+                    setup.subprocess,
+                    "check_output",
+                    return_value=f"cargo-llvm-cov {setup.VERSION}",
+                ),
+            ):
                 self.assertEqual(setup.setup(root, tools), tools / "bin")
             unpack.assert_called_once_with(tools / setup.ARCHIVE, tools / "bin")
 
@@ -41,9 +49,15 @@ class CoverageToolTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 setup.unpack(archive, root / "bin")
             self.assertFalse((root / "bin").exists())
-            with patch.object(setup, "SHA256", hashlib.sha256(archive.read_bytes()).hexdigest()):
+            with patch.object(
+                setup, "SHA256", hashlib.sha256(archive.read_bytes()).hexdigest()
+            ):
                 setup.unpack(archive, root / "bin")
-                (root / "bin/cargo-llvm-cov").write_bytes(b"corrupted cached executable")
+                (root / "bin/cargo-llvm-cov").write_bytes(
+                    b"corrupted cached executable"
+                )
                 setup.unpack(archive, root / "bin")
-            self.assertEqual((root / "bin/cargo-llvm-cov").read_bytes(), b"reviewed binary")
+            self.assertEqual(
+                (root / "bin/cargo-llvm-cov").read_bytes(), b"reviewed binary"
+            )
             self.assertFalse((root.parent / "escape").exists())

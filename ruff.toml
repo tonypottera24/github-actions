@@ -1,0 +1,6 @@
+# Match the Python version used for unit tests so formatting stays parseable there.
+target-version = "py312"
+
+[lint]
+# Share the established correctness and import-order rules across repositories.
+select = ["E4", "E7", "E9", "F", "I"]

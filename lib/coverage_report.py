@@ -3,8 +3,8 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 
 def append_step_summary(markdown):
@@ -21,7 +21,9 @@ def write_summary(workspace, report_file, render_summary, *, scope_note=""):
     if not report.is_relative_to(workspace) or not report.is_file():
         raise ValueError("The report must be a file inside the checkout")
 
-    markdown = render_summary(json.loads(report.read_text(encoding="utf-8")), scope_note=scope_note)
+    markdown = render_summary(
+        json.loads(report.read_text(encoding="utf-8")), scope_note=scope_note
+    )
     with report.with_suffix(".md").open("x", encoding="utf-8") as output:
         output.write(markdown)
     append_step_summary(markdown)
@@ -41,7 +43,9 @@ def main():
         from lib.rust_coverage_summary import render_summary
     else:
         from lib.node_coverage_report import render_summary
-    write_summary(args.workspace, args.report, render_summary, scope_note=args.scope_note)
+    write_summary(
+        args.workspace, args.report, render_summary, scope_note=args.scope_note
+    )
 
 
 if __name__ == "__main__":

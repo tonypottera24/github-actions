@@ -1,4 +1,5 @@
 """Export cargo-llvm-cov results and publish a CI summary."""
+
 import os
 
 
@@ -8,7 +9,11 @@ def report_command(*arguments):
 
 def export_reports(command, output, name):
     for format in ("json", "lcov"):
-        command(report_command(f"--{format}", "--output-path", str(output / f"{name}.{format}")))
+        command(
+            report_command(
+                f"--{format}", "--output-path", str(output / f"{name}.{format}")
+            )
+        )
     command(report_command("--html", "--output-dir", str(output / name)))
 
 
