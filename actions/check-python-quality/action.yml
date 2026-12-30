@@ -1,0 +1,25 @@
+name: Check Python quality
+description: Check Python formatting and lint with the project's installed Ruff.
+inputs:
+  directory:
+    description: Python project directory relative to the checkout.
+    default: .
+  ruff-executable:
+    description: Use ruff from PATH or pass the installed executable path relative to the project.
+    default: ruff
+  targets:
+    description: JSON array of paths relative to the project. Ruff applies the caller's exclusions.
+    default: '["."]'
+runs:
+  using: composite
+  steps:
+    - name: Check Python formatting and lint
+      shell: bash
+      env:
+        QUALITY_DIRECTORY: ${{ inputs.directory }}
+        RUFF_EXECUTABLE: ${{ inputs.ruff-executable }}
+        QUALITY_TARGETS: ${{ inputs.targets }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/check_quality.py"
+        python --checkout="$GITHUB_WORKSPACE" --directory="$QUALITY_DIRECTORY"
+        --ruff-executable="$RUFF_EXECUTABLE" --targets="$QUALITY_TARGETS"

@@ -37,9 +37,9 @@ jobs:
           uv venv --no-python-downloads .venv
           uv pip sync --python .venv/bin/python --require-hashes requirements-lint.txt
       - name: Check Python lint and formatting
-        run: |
-          .venv/bin/ruff check .
-          .venv/bin/ruff format --check .
+        uses: ./actions/check-python-quality
+        with:
+          ruff-executable: .venv/bin/ruff
       - name: Run Python unit tests
         run: .venv/bin/python -B -m unittest discover -s tests
 
@@ -121,6 +121,10 @@ jobs:
         run: |
           rustc --version | grep -F 'rustc 1.88.0 '
           test "$(cargo run --locked --quiet)" = 42
+
+      - uses: ./actions/check-rust-quality
+        with:
+          directory: .github/fixtures/setup-rust
 
       - name: Set up Rust coverage from the fixture
         uses: ./actions/setup-rust-coverage

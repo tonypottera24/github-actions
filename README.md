@@ -1,5 +1,9 @@
 # GitHub Actions
 
+Use `setup-*` actions to prepare tools and `check-*-quality` actions to check
+formatting and lint. Coverage actions run instrumented tests, merge measurements,
+or report existing results according to the verb in their name.
+
 ## Reclaim runner disk space
 
 Use `actions/reclaim-runner-disk` on a disposable Ubuntu runner with
@@ -52,6 +56,24 @@ paths when it uses different filenames.
     prettier-config: .prettierrc.mjs
 ```
 
+## Check Python quality
+
+Install the project's locked development tools with uv before using
+`actions/check-python-quality`. The action uses Python 3 and the prepared Ruff
+executable to run `ruff format --check` and `ruff check` with the project's
+configuration and exclusions. Paths in `targets` and `ruff-executable` are
+relative to the project directory.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/check-python-quality@FULL_COMMIT_SHA
+  with:
+    directory: services/api
+    ruff-executable: .venv/bin/ruff
+    targets: '["src", "tests"]'
+```
+
+The defaults check the entire project with `ruff` on `PATH`.
+
 ## Set up Rust
 
 Use `actions/setup-rust` after checking out the caller repository on a runner
@@ -88,6 +110,25 @@ configuration.
 Workflows that prepare Rust inside a CI image can call `actions/rust-cache`
 with the image's compiler identity, workspace and Cargo home. This is the same
 cache implementation used by `actions/setup-rust`.
+
+## Check Rust quality
+
+Use `actions/check-rust-quality` after setting up the project's pinned Rust
+toolchain with the `clippy` and `rustfmt` components on a runner with Python 3.
+The default checks workspace formatting and runs Clippy on all workspace
+targets with `--locked` and `-D warnings`.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/check-rust-quality@FULL_COMMIT_SHA
+  with:
+    directory: crates/service
+    format-all: 'false'
+    clippy-arguments: '["--all-targets", "--all-features"]'
+```
+
+Use `checks: format` or `checks: lint` when an existing workflow runs the two
+checks in separate steps. Pass Cargo package, target, and feature selectors
+as a JSON array in `clippy-arguments`.
 
 ## Set up Rust coverage
 
