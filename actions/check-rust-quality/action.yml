@@ -1,0 +1,30 @@
+name: Check Rust quality
+description: Check Rust formatting and run locked Clippy with warnings denied.
+inputs:
+  directory:
+    description: Cargo project directory relative to the checkout.
+    default: .
+  checks:
+    description: Select both, format, or lint. Use both unless the caller has separate CI steps.
+    default: both
+  format-all:
+    description: Include the whole workspace and local dependencies when checking formatting.
+    default: 'true'
+  clippy-arguments:
+    description: JSON array of Cargo package, target, and feature selection options for Clippy.
+    default: '["--workspace", "--all-targets"]'
+runs:
+  using: composite
+  steps:
+    - name: Check Rust formatting and lint
+      shell: bash
+      env:
+        QUALITY_DIRECTORY: ${{ inputs.directory }}
+        QUALITY_CHECKS: ${{ inputs.checks }}
+        FORMAT_ALL: ${{ inputs.format-all }}
+        CLIPPY_ARGUMENTS: ${{ inputs.clippy-arguments }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/check_quality.py"
+        rust --checkout="$GITHUB_WORKSPACE" --directory="$QUALITY_DIRECTORY"
+        --checks="$QUALITY_CHECKS" --format-all="$FORMAT_ALL"
+        --clippy-arguments="$CLIPPY_ARGUMENTS"
