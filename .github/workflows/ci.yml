@@ -9,6 +9,40 @@ permissions:
   contents: read
 
 jobs:
+  python-quality:
+    name: Python quality and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.15'
+          python-version: ${{ steps.python.outputs.python-version }}
+          require-checksums: true
+          cache-dependency-glob: requirements-lint.txt
+          # Keep cached wheels scoped to this uv version as well as the lockfile.
+          cache-suffix: uv-0.11.15
+      - name: Install locked lint dependencies
+        env:
+          UV_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          uv venv --no-python-downloads .venv
+          uv pip sync --python .venv/bin/python --require-hashes requirements-lint.txt
+      - name: Check Python lint and formatting
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
+      - name: Run Python unit tests
+        run: .venv/bin/python -B -m unittest discover -s tests
+
   flutter-coverage:
     name: Flutter analysis and coverage smoke
     runs-on: ubuntu-latest
@@ -67,8 +101,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - run: python3 -B -m unittest discover -s tests
 
       - name: Set up Rust from the fixture
         id: rust

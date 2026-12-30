@@ -1,10 +1,10 @@
 import hashlib
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -37,7 +37,9 @@ class LLVMCoverageTests(unittest.TestCase):
         return file
 
     def run_coverage(self, **options):
-        return coverage.run(self.workspace, Path("inputs.json"), Path("llvm"), Path("report"), **options)
+        return coverage.run(
+            self.workspace, Path("inputs.json"), Path("llvm"), Path("report"), **options
+        )
 
     def test_merge_uses_all_declared_objects_and_native_exports(self):
         other = self.write("z-mapping", b"mapping")
@@ -52,7 +54,13 @@ class LLVMCoverageTests(unittest.TestCase):
                 self.assertEqual(listing.read_text(), f"1,{self.profile}\n")
                 Path(args[-1]).write_bytes(b"indexed profile")
             elif args[1] == "show":
-                directory = Path(next(x.split("=", 1)[1] for x in map(str, args) if x.startswith("-output-dir=")))
+                directory = Path(
+                    next(
+                        x.split("=", 1)[1]
+                        for x in map(str, args)
+                        if x.startswith("-output-dir=")
+                    )
+                )
                 directory.mkdir()
                 (directory / "index.html").write_text("Coverage")
             else:
@@ -61,12 +69,16 @@ class LLVMCoverageTests(unittest.TestCase):
         with patch.object(coverage.subprocess, "run", side_effect=execute):
             self.assertEqual(self.run_coverage(), self.output)
         self.assertIn("--failure-mode=any", commands[0])
-        self.assertEqual([command[1] for command in commands], ["merge", "export", "report", "show"])
+        self.assertEqual(
+            [command[1] for command in commands], ["merge", "export", "report", "show"]
+        )
         for command in commands[1:]:
             self.assertIn(str(self.object), command)
             self.assertIn(f"-object={other}", command)
-        self.assertEqual({p.name for p in self.output.iterdir()},
-                         {"coverage.profdata", "coverage.txt", "summary.json", "html"})
+        self.assertEqual(
+            {p.name for p in self.output.iterdir()},
+            {"coverage.profdata", "coverage.txt", "summary.json", "html"},
+        )
 
     def test_profile_only_uses_no_report_tools(self):
         (self.workspace / "llvm/llvm-cov").unlink()
@@ -81,8 +93,14 @@ class LLVMCoverageTests(unittest.TestCase):
         self.assertEqual([p.name for p in self.output.iterdir()], ["coverage.profdata"])
 
     def test_missing_or_modified_inputs_fail_before_llvm_runs(self):
-        for change, message in (("modify", "digest differs"), ("remove", "Missing coverage input")):
-            with self.subTest(change=change), patch.object(coverage.subprocess, "run") as command:
+        for change, message in (
+            ("modify", "digest differs"),
+            ("remove", "Missing coverage input"),
+        ):
+            with (
+                self.subTest(change=change),
+                patch.object(coverage.subprocess, "run") as command,
+            ):
                 self.write(self.profile.name, b"modified")
                 if change == "remove":
                     self.profile.unlink()
@@ -94,13 +112,18 @@ class LLVMCoverageTests(unittest.TestCase):
     def test_paths_cannot_escape_or_alias_coverage_inputs(self):
         (self.workspace / "alias").symlink_to(self.profile)
         sha256 = self.entries["profiles"][self.profile.name]
-        for entries in ({"../outside": sha256}, {"alias": sha256},
-                        {self.profile.name: sha256, "./" + self.profile.name: sha256}):
+        for entries in (
+            {"../outside": sha256},
+            {"alias": sha256},
+            {self.profile.name: sha256, "./" + self.profile.name: sha256},
+        ):
             with self.subTest(entries=entries), self.assertRaises(ValueError):
                 coverage.verified_files(self.workspace, entries)
 
     def test_duplicate_manifest_keys_are_rejected(self):
-        self.manifest.write_text('{"version": 1, "profiles": {}, "profiles": {}, "objects": {}}')
+        self.manifest.write_text(
+            '{"version": 1, "profiles": {}, "profiles": {}, "objects": {}}'
+        )
         with self.assertRaisesRegex(ValueError, "Duplicate manifest key: profiles"):
             self.run_coverage()
 

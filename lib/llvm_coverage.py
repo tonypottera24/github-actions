@@ -4,16 +4,19 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
+from pathlib import Path
 
 
 def workspace_path(workspace, relative):
     path = workspace / relative
-    if relative.is_absolute() or ".." in relative.parts or any(c in str(path) for c in "\r\n"):
+    if (
+        relative.is_absolute()
+        or ".." in relative.parts
+        or any(c in str(path) for c in "\r\n")
+    ):
         raise ValueError(f"Expected a path inside the checkout: {relative}")
     if path.resolve() != path or path == workspace:
         raise ValueError(f"Expected a checkout path without symlinks: {relative}")
@@ -52,10 +55,20 @@ def merge_profiles(profdata, profiles, destination):
     with tempfile.TemporaryDirectory(dir=destination.parent) as temporary:
         listing = Path(temporary) / "profiles.txt"
         # Explicit unit weights keep commas in absolute filenames unambiguous.
-        listing.write_text("".join(f"1,{path}\n" for path in profiles), encoding="utf-8")
+        listing.write_text(
+            "".join(f"1,{path}\n" for path in profiles), encoding="utf-8"
+        )
         subprocess.run(
-            [profdata, "merge", "-sparse", "--failure-mode=any",
-             "--input-files", listing, "-o", destination],
+            [
+                profdata,
+                "merge",
+                "-sparse",
+                "--failure-mode=any",
+                "--input-files",
+                listing,
+                "-o",
+                destination,
+            ],
             check=True,
         )
 
@@ -65,24 +78,46 @@ def export_coverage(cov, objects, report_directory, title):
     command = [objects[0], f"-instr-profile={profile}"]
     command.extend(f"-object={path}" for path in objects[1:])
     with (report_directory / "summary.json").open("wb") as output:
-        subprocess.run([cov, "export", *command, "-summary-only"], stdout=output, check=True)
+        subprocess.run(
+            [cov, "export", *command, "-summary-only"], stdout=output, check=True
+        )
     with (report_directory / "coverage.txt").open("wb") as output:
         subprocess.run([cov, "report", *command], stdout=output, check=True)
-    html = [cov, "show", *command, "-format=html", f"-output-dir={report_directory / 'html'}"]
+    html = [
+        cov,
+        "show",
+        *command,
+        "-format=html",
+        f"-output-dir={report_directory / 'html'}",
+    ]
     if title:
         html.append(f"-project-title={title}")
     subprocess.run(html, check=True)
 
 
-def run(workspace, manifest_path, llvm_bin, output_directory, *, export_reports=True, title=""):
+def run(
+    workspace,
+    manifest_path,
+    llvm_bin,
+    output_directory,
+    *,
+    export_reports=True,
+    title="",
+):
     workspace = workspace.resolve(strict=True)
     manifest = json.loads(
         workspace_path(workspace, manifest_path).read_text(encoding="utf-8"),
         object_pairs_hook=unique_keys,
     )
-    if (not isinstance(manifest, dict) or set(manifest) != {"version", "profiles", "objects"}
-            or type(manifest["version"]) is not int or manifest["version"] != 1):
-        raise ValueError("Expected a version 1 LLVM coverage manifest with profiles and objects")
+    if (
+        not isinstance(manifest, dict)
+        or set(manifest) != {"version", "profiles", "objects"}
+        or type(manifest["version"]) is not int
+        or manifest["version"] != 1
+    ):
+        raise ValueError(
+            "Expected a version 1 LLVM coverage manifest with profiles and objects"
+        )
     profiles = verified_files(workspace, manifest["profiles"])
     objects = verified_files(workspace, manifest["objects"])
     if set(profiles).intersection(objects):
@@ -98,7 +133,9 @@ def run(workspace, manifest_path, llvm_bin, output_directory, *, export_reports=
 
     output = workspace_path(workspace, output_directory)
     if output.exists():
-        raise ValueError(f"Coverage output directory already exists: {output_directory}")
+        raise ValueError(
+            f"Coverage output directory already exists: {output_directory}"
+        )
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         report_directory = Path(temporary) / "report"
@@ -107,7 +144,9 @@ def run(workspace, manifest_path, llvm_bin, output_directory, *, export_reports=
         if export_reports:
             export_coverage(cov, objects, report_directory, title)
         if output.exists():
-            raise ValueError(f"Coverage output directory already exists: {output_directory}")
+            raise ValueError(
+                f"Coverage output directory already exists: {output_directory}"
+            )
         report_directory.rename(output)
     return output
 
@@ -123,8 +162,14 @@ def main():
     args = parser.parse_args()
     export_reports = args.export_reports == "true"
     try:
-        output = run(args.workspace, args.manifest, args.llvm_bin,
-                     args.output_directory, export_reports=export_reports, title=args.title)
+        output = run(
+            args.workspace,
+            args.manifest,
+            args.llvm_bin,
+            args.output_directory,
+            export_reports=export_reports,
+            title=args.title,
+        )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         raise SystemExit(str(error)) from None
     if github_output := os.environ.get("GITHUB_OUTPUT"):

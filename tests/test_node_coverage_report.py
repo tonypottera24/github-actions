@@ -1,13 +1,15 @@
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from lib.coverage_report import write_summary
 from lib.node_coverage_report import render_summary
 
-FIXTURE = Path(__file__).resolve().parents[1] / ".github/fixtures/report-node-coverage.json"
+FIXTURE = (
+    Path(__file__).resolve().parents[1] / ".github/fixtures/report-node-coverage.json"
+)
 
 
 class NodeCoverageReportTests(unittest.TestCase):
@@ -42,11 +44,13 @@ class NodeCoverageReportTests(unittest.TestCase):
             "tests": 4,
             "revision": "a" * 40,
             "seconds": 1.23,
-            "gates": [{
-                "name": "overall",
-                "lines": {"percent": 83.3333, "minimum": 85},
-                "functions": {"percent": 100, "minimum": 90},
-            }],
+            "gates": [
+                {
+                    "name": "overall",
+                    "lines": {"percent": 83.3333, "minimum": 85},
+                    "functions": {"percent": 100, "minimum": 90},
+                }
+            ],
             "errors": ["overall lines: 83.33% is below 85%"],
         }
         self.assertEqual(

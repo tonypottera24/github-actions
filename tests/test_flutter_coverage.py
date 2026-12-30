@@ -1,14 +1,15 @@
 import importlib.util
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import call, patch
 
 from lib.flutter_coverage_report import render_summary
 
-
-RUNNER_PATH = Path(__file__).resolve().parents[1] / "actions/run-flutter-coverage/run.py"
+RUNNER_PATH = (
+    Path(__file__).resolve().parents[1] / "actions/run-flutter-coverage/run.py"
+)
 SPEC = importlib.util.spec_from_file_location("flutter_coverage_runner", RUNNER_PATH)
 runner = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runner)
@@ -46,7 +47,9 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pubspec.lock"):
                 runner.read_project(checkout, Path("app"))
             (directory / "pubspec.lock").write_text("packages: {}\n")
-            self.assertEqual(runner.read_project(checkout, Path("app")), (directory, "3.50.4"))
+            self.assertEqual(
+                runner.read_project(checkout, Path("app")), (directory, "3.50.4")
+            )
             (directory / ".fvmrc").write_text('{"flutter": "stable"}')
             with self.assertRaisesRegex(ValueError, "exact stable Flutter version"):
                 runner.read_project(checkout, Path("app"))
@@ -56,7 +59,11 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
             directory = Path(temporary)
             failure = subprocess.CalledProcessError(1, "flutter pub get")
             with (
-                patch.object(runner.subprocess, "check_output", return_value='{"frameworkVersion":"3.50.4"}'),
+                patch.object(
+                    runner.subprocess,
+                    "check_output",
+                    return_value='{"frameworkVersion":"3.50.4"}',
+                ),
                 patch.object(runner.subprocess, "run", side_effect=failure) as run,
                 patch.object(runner, "append_step_summary") as publish,
                 self.assertRaises(subprocess.CalledProcessError),
@@ -76,17 +83,26 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
 
             def run_flutter(command, **kwargs):
                 if "test" in command:
-                    Path(command[-1]).write_text("SF:lib/main.dart\nDA:1,1\nend_of_record\n")
+                    Path(command[-1]).write_text(
+                        "SF:lib/main.dart\nDA:1,1\nend_of_record\n"
+                    )
                     raise subprocess.CalledProcessError(1, command)
 
             with (
-                patch.object(runner.subprocess, "check_output", return_value='{"frameworkVersion":"3.50.4"}'),
+                patch.object(
+                    runner.subprocess,
+                    "check_output",
+                    return_value='{"frameworkVersion":"3.50.4"}',
+                ),
                 patch.object(runner.subprocess, "run", side_effect=run_flutter) as run,
                 patch.object(runner, "append_step_summary") as publish,
                 self.assertRaises(subprocess.CalledProcessError),
             ):
                 runner.measure(directory, "3.50.4", directory)
-            self.assertEqual([invocation.args[0][2] for invocation in run.call_args_list], ["pub", "test"])
+            self.assertEqual(
+                [invocation.args[0][2] for invocation in run.call_args_list],
+                ["pub", "test"],
+            )
             publish.assert_not_called()
             self.assertFalse(list(directory.glob("*/summary.md")))
 
@@ -95,21 +111,42 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
             directory = Path(temporary)
             for name in ("lib", "test", "build"):
                 (directory / name).mkdir()
-            formatter = ["dart", "format", "--output=none", "--set-exit-if-changed", "lib", "test"]
+            formatter = [
+                "dart",
+                "format",
+                "--output=none",
+                "--set-exit-if-changed",
+                "lib",
+                "test",
+            ]
             failure = subprocess.CalledProcessError(1, formatter)
             with (
-                patch.object(runner.subprocess, "check_output", return_value='{"frameworkVersion":"3.50.4"}'),
-                patch.object(runner.subprocess, "run", side_effect=[None, failure]) as run,
+                patch.object(
+                    runner.subprocess,
+                    "check_output",
+                    return_value='{"frameworkVersion":"3.50.4"}',
+                ),
+                patch.object(
+                    runner.subprocess, "run", side_effect=[None, failure]
+                ) as run,
                 patch.object(runner, "append_step_summary") as publish,
                 self.assertRaises(subprocess.CalledProcessError),
             ):
-                runner.measure(directory, "3.50.4", directory, check_format=True, analyze=True)
+                runner.measure(
+                    directory, "3.50.4", directory, check_format=True, analyze=True
+                )
 
             self.assertEqual(
                 run.call_args_list,
                 [
                     call(
-                        ["flutter", "--no-version-check", "pub", "get", "--enforce-lockfile"],
+                        [
+                            "flutter",
+                            "--no-version-check",
+                            "pub",
+                            "get",
+                            "--enforce-lockfile",
+                        ],
                         cwd=directory,
                         check=True,
                     ),
@@ -117,7 +154,9 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
                 ],
             )
             publish.assert_not_called()
-            self.assertCountEqual([entry.name for entry in directory.iterdir()], ["lib", "test", "build"])
+            self.assertCountEqual(
+                [entry.name for entry in directory.iterdir()], ["lib", "test", "build"]
+            )
 
     def test_requested_analysis_failure_stops_before_tests_and_coverage(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -125,8 +164,14 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
             tool = ["flutter", "--no-version-check"]
             failure = subprocess.CalledProcessError(1, "flutter analyze")
             with (
-                patch.object(runner.subprocess, "check_output", return_value='{"frameworkVersion":"3.50.4"}'),
-                patch.object(runner.subprocess, "run", side_effect=[None, failure]) as run,
+                patch.object(
+                    runner.subprocess,
+                    "check_output",
+                    return_value='{"frameworkVersion":"3.50.4"}',
+                ),
+                patch.object(
+                    runner.subprocess, "run", side_effect=[None, failure]
+                ) as run,
                 patch.object(runner, "append_step_summary") as publish,
                 self.assertRaises(subprocess.CalledProcessError),
             ):
@@ -135,7 +180,11 @@ class FlutterCoverageRunnerTests(unittest.TestCase):
             self.assertEqual(
                 run.call_args_list,
                 [
-                    call([*tool, "pub", "get", "--enforce-lockfile"], cwd=directory, check=True),
+                    call(
+                        [*tool, "pub", "get", "--enforce-lockfile"],
+                        cwd=directory,
+                        check=True,
+                    ),
                     call([*tool, "analyze", "--no-pub"], cwd=directory, check=True),
                 ],
             )

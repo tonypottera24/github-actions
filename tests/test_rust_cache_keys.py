@@ -1,8 +1,7 @@
-from pathlib import Path
+import sys
 import tempfile
 import unittest
-
-import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "actions" / "rust-cache"))
 from cache_keys import configuration
@@ -15,7 +14,7 @@ class CacheKeysTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.lock = self.root / "Cargo.lock"
         self.lock.write_text(
-            'version = 4\n'
+            "version = 4\n"
             '[[package]]\nname = "local"\nversion = "1.0.0"\n'
             '[[package]]\nname = "itoa"\nversion = "1.0.18"\n'
             'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
@@ -55,14 +54,22 @@ class CacheKeysTests(unittest.TestCase):
     def test_image_and_host_reuse_only_download_identity(self):
         host = configuration(self.env)
         home = self.root / "image-cargo"
-        image = configuration({**self.env, "CACHE_ENVIRONMENT": "ci-image", "CACHE_HOME": str(home)})
+        image = configuration(
+            {**self.env, "CACHE_ENVIRONMENT": "ci-image", "CACHE_HOME": str(home)}
+        )
         self.assertEqual(host["cargo-key"], image["cargo-key"])
         self.assertNotEqual(host["target-key"], image["target-key"])
         self.assertEqual(image["cargo-paths"], f"{home / 'registry'}\n{home / 'git'}")
 
     def test_cache_maintenance_requires_write_permission(self):
         with self.assertRaisesRegex(ValueError, "requires cache-write"):
-            configuration({**self.env, "DEPENDENCY_CACHE_WRITE": "false", "DEPENDENCY_CACHE_MAINTENANCE": "true"})
+            configuration(
+                {
+                    **self.env,
+                    "DEPENDENCY_CACHE_WRITE": "false",
+                    "DEPENDENCY_CACHE_MAINTENANCE": "true",
+                }
+            )
 
 
 if __name__ == "__main__":

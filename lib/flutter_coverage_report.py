@@ -29,7 +29,9 @@ def render_summary(report):
             totals[metric][1] += 1
 
     if source_open or not totals["lines"][1]:
-        raise ValueError("Flutter did not produce a complete LCOV report with measured lines")
+        raise ValueError(
+            "Flutter did not produce a complete LCOV report with measured lines"
+        )
 
     markdown = [
         "## Flutter test coverage",
@@ -39,6 +41,8 @@ def render_summary(report):
     ]
     for metric, (covered, measured) in totals.items():
         if measured:
-            markdown.append(f"| {metric.title()} | {covered} | {measured} | {covered / measured:.2%} |")
+            markdown.append(
+                f"| {metric.title()} | {covered} | {measured} | {covered / measured:.2%} |"
+            )
     markdown.extend(("", "Scope includes the Dart sources listed in the LCOV report."))
     return "\n".join(markdown) + "\n"
