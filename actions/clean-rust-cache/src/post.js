@@ -6,4 +6,6 @@ try {
     const plan = JSON.parse(value);
     await clean(plan, { key: plan.key, paths: plan.paths.join('\n') });
   }
-} catch (error) { core.setFailed(error); }
+} catch (error) {
+  core.setFailed(error);
+}

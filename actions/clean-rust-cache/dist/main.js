@@ -1,6 +1,6 @@
 // Includes rust-cache 2.9.3 (LGPL-3.0-only); see vendor/LICENSE and NOTICE.md.
 import { g as getInput, a as getBooleanInput, s as saveState, b as setFailed } from './core-C-xz_ev7.js';
-import { p as prepare, c as clean } from './lifecycle-zVhc8esn.js';
+import { p as prepare, c as clean } from './lifecycle-Da4en-VR.js';
 import 'os';
 import 'crypto';
 import 'fs';
@@ -41,15 +41,20 @@ import 'node:path';
 try {
     const key = getInput('cache-key', { required: true });
     const paths = getInput('cache-paths', { required: true });
-    const plan = prepare({ workspace: getInput('workspace') || '.',
-        environment: getInput('environment') || 'host', cargoHome: getInput('cargo-home'),
+    const plan = prepare({
+        workspace: getInput('workspace') || '.',
+        environment: getInput('environment') || 'host',
+        cargoHome: getInput('cargo-home'),
         metadataHelper: getInput('metadata-helper'),
-        kind: getInput('cache-kind', { required: true }), key, paths,
-        pruneTarget: getBooleanInput('prune-target') });
+        kind: getInput('cache-kind', { required: true }),
+        key,
+        paths,
+        pruneTarget: getBooleanInput('prune-target'),
+    });
     const write = getInput('cache-write') || 'false';
     const hit = getInput('cache-hit') || 'false';
     const timing = getInput('timing') || 'post';
-    if (![write, hit].every(value => ['true', 'false'].includes(value)))
+    if (![write, hit].every((value) => ['true', 'false'].includes(value)))
         throw new Error('cache-write and cache-hit must be true or false');
     if (!['inline', 'post'].includes(timing))
         throw new Error('Rust cleanup timing must be inline or post');
