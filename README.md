@@ -309,3 +309,23 @@ The library checks catalog structure, local Markdown links, adoption manifests,
 and the common PR declaration fields. The caller supplies its identifier
 patterns, approved impact values, and trusted repository names. It applies its
 own evidence URL rules, required adoptions, and workflow pin checks.
+
+## Update the CI dependency lockfile
+
+The CI workflow uses `$/actions/...` so GitHub resolves each action at the
+workflow commit and can follow dependencies inside composite actions.
+The lockfile covers this repository's workflow. Callers that use these
+actions manage the dependencies of their own workflows.
+
+After changing a workflow or an action dependency, use the
+[GitHub CLI extension](https://github.com/github/gh-actions-lock) to
+regenerate and verify the lockfile. Keep the existing full commit references
+in the workflow so callers can review the selected revisions inline.
+
+```sh
+gh actions-lock --no-narrow
+gh actions-lock --verify
+```
+
+Review `.github/workflows/actions.lock` with the workflow change. Check
+transitive dependencies too, including the cache action that Flutter uses.

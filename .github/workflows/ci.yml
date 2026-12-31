@@ -37,7 +37,7 @@ jobs:
           uv venv --no-python-downloads .venv
           uv pip sync --python .venv/bin/python --require-hashes requirements-lint.txt
       - name: Check Python lint and formatting
-        uses: ./actions/check-python-quality
+        uses: $/actions/check-python-quality
         with:
           ruff-executable: .venv/bin/ruff
       - name: Run Python unit tests
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./actions/run-flutter-coverage
+      - uses: $/actions/run-flutter-coverage
         id: coverage
         with:
           workspace: .github/fixtures/run-flutter-coverage
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./actions/setup-node
+      - uses: $/actions/setup-node
         with:
           node-version-file: .nvmrc
           cache-dependency-path: actions/clean-rust-cache/package-lock.json
@@ -85,7 +85,7 @@ jobs:
       - name: Test the Node.js quality contract
         run: node --test tests/test_node_quality.mjs
       - name: Publish an evaluated coverage report
-        uses: ./actions/report-node-coverage
+        uses: $/actions/report-node-coverage
         with:
           report: .github/fixtures/report-node-coverage.json
           scope-note: Fixture coverage includes all source.
@@ -104,7 +104,7 @@ jobs:
 
       - name: Set up Rust from the fixture
         id: rust
-        uses: ./actions/setup-rust
+        uses: $/actions/setup-rust
         with:
           workspace: .github/fixtures/setup-rust
 
@@ -122,17 +122,17 @@ jobs:
           rustc --version | grep -F 'rustc 1.88.0 '
           test "$(cargo run --locked --quiet)" = 42
 
-      - uses: ./actions/check-rust-quality
+      - uses: $/actions/check-rust-quality
         with:
           directory: .github/fixtures/setup-rust
 
       - name: Set up Rust coverage from the fixture
-        uses: ./actions/setup-rust-coverage
+        uses: $/actions/setup-rust-coverage
         with:
           workspace: .github/fixtures/setup-rust
 
       - name: Measure fixture coverage
-        uses: ./actions/run-rust-coverage
+        uses: $/actions/run-rust-coverage
         with:
           workspace: .github/fixtures/setup-rust
           arguments: '["--all-targets"]'
@@ -190,7 +190,7 @@ jobs:
 
       - name: Merge and export the verified coverage
         id: merged-coverage
-        uses: ./actions/merge-llvm-coverage
+        uses: $/actions/merge-llvm-coverage
         with:
           manifest: .github/fixtures/setup-rust/target/llvm-merge-probe/inputs.json
           llvm-bin: ${{ steps.llvm-probe.outputs.bin }}
@@ -214,7 +214,7 @@ jobs:
           PY
 
       - name: Publish an evaluated Rust coverage report
-        uses: ./actions/report-rust-coverage
+        uses: $/actions/report-rust-coverage
         with:
           report: .github/fixtures/report-rust-coverage.json
           scope-note: The fixture supplies separate stage totals.
@@ -255,7 +255,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./actions/setup-terraform
+      - uses: $/actions/setup-terraform
         id: terraform
         with:
           version-file: .github/fixtures/setup-terraform/.terraform-version
