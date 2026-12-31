@@ -145,8 +145,9 @@ jobs:
         id: llvm-probe
         working-directory: .github/fixtures/setup-rust
         run: |
-          probe=target/llvm-merge-probe
-          mkdir -p "$probe"
+          # Restored Cargo targets may contain reports from a previous run.
+          probe=llvm-merge-probe
+          mkdir "$probe"
           cat > "$probe/probe.rs" <<'RS'
           #[inline(never)]
           fn first() { println!("first"); }
@@ -176,7 +177,7 @@ jobs:
           from pathlib import Path
 
           workspace = Path(os.environ["GITHUB_WORKSPACE"])
-          probe = Path("target/llvm-merge-probe").resolve()
+          probe = Path("llvm-merge-probe").resolve()
           def files(names):
               return {str(path.relative_to(workspace)): hashlib.sha256(path.read_bytes()).hexdigest()
                       for path in (probe / name for name in names)}
@@ -192,9 +193,9 @@ jobs:
         id: merged-coverage
         uses: $/actions/merge-llvm-coverage
         with:
-          manifest: .github/fixtures/setup-rust/target/llvm-merge-probe/inputs.json
+          manifest: .github/fixtures/setup-rust/llvm-merge-probe/inputs.json
           llvm-bin: ${{ steps.llvm-probe.outputs.bin }}
-          output-directory: .github/fixtures/setup-rust/target/llvm-merge-probe/report
+          output-directory: .github/fixtures/setup-rust/llvm-merge-probe/report
 
       - name: Verify both execution paths are covered
         env:
