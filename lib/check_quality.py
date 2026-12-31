@@ -1,8 +1,11 @@
-"""Check an existing Python or Rust project with its prepared tools."""
+"""Check an existing Python, Rust or Terraform project with its prepared tools."""
 
 import argparse
 import json
+import os
 import subprocess
+import tempfile
+import time
 from pathlib import Path
 
 
@@ -101,12 +104,101 @@ def rust_commands(directory, args):
     return commands
 
 
+def terraform_quality(directory, args):
+    if not args.roots or not set(args.skip_tests).issubset(args.roots):
+        raise ValueError(
+            "Select at least one root and skip tests only for selected roots"
+        )
+    timeout = int(args.root_timeout_seconds) if args.root_timeout_seconds else None
+    if timeout is not None and timeout <= 0:
+        raise ValueError("The root timeout must be positive")
+
+    # Validate every input before starting any provider or test process.
+    selected = set()
+    for root in args.roots:
+        path = contained_path(directory, root)
+        if path in selected or not path.is_dir():
+            raise ValueError(f"Expected a distinct Terraform root: {root!r}")
+        if not any(
+            p.is_file() and p.name.endswith((".tf", ".tf.json")) for p in path.iterdir()
+        ):
+            raise ValueError(f"No Terraform configuration in {root!r}")
+        selected.add(path)
+
+    results = []
+
+    def run(label, phase, arguments, env, started):
+        print(f"::group::{label} / {phase}", flush=True)
+        now = time.monotonic()
+        remaining = None if timeout is None else max(0, timeout - (now - started))
+        try:
+            subprocess.run(
+                ["terraform", *arguments],
+                cwd=directory,
+                env=env,
+                timeout=remaining,
+                check=True,
+            )
+            code = 0
+        except subprocess.CalledProcessError as error:
+            code = error.returncode
+        except subprocess.TimeoutExpired:
+            print(f"Exceeded the {timeout}-second Terraform deadline")
+            code = 124
+        except OSError as error:
+            print(f"Cannot execute Terraform: {error}")
+            code = 1
+        elapsed = time.monotonic() - now
+        results.append((label, phase, code, elapsed))
+        print(
+            f"{label} / {phase}: exit {code}, {elapsed:.3f}s\n::endgroup::", flush=True
+        )
+        return code == 0
+
+    env = {**os.environ, "TF_IN_AUTOMATION": "true", "TF_INPUT": "false"}
+    validate = args.mode == "validate"
+    if validate:
+        run("repository", "fmt", ["fmt", "-check", "-recursive"], env, time.monotonic())
+
+    # Keep the caller's provider cache, but never share initialized backend data
+    # between roots, even when one directory contains another.
+    with tempfile.TemporaryDirectory(prefix="terraform-quality-") as data:
+        for index, root in enumerate(args.roots):
+            root_env = {**env, "TF_DATA_DIR": str(Path(data) / str(index))}
+            started = time.monotonic()
+            chdir = f"-chdir={root}"
+            if not run(
+                root,
+                "init",
+                [chdir, "init", "-backend=false", "-lockfile=readonly"],
+                root_env,
+                started,
+            ):
+                continue
+            if validate and run(
+                root, "validate", [chdir, "validate"], root_env, started
+            ):
+                if root not in args.skip_tests:
+                    run(root, "test", [chdir, "test"], root_env, started)
+
+    title = "validation" if validate else "cache preparation"
+    report = f"\n### Terraform {title}\n\n"
+    report += "| Root | Phase | Exit code | Seconds |\n| --- | --- | --- | --- |\n"
+    for root, phase, code, elapsed in results:
+        report += f"| {root} | {phase} | {code} | {elapsed:.3f} |\n"
+    print(report)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as output:
+            output.write(report)
+    return next((code for _, _, code, _ in results if code), 0)
+
+
 def main():
     parent = argparse.ArgumentParser(add_help=False)
     parent.add_argument("--checkout", type=Path, required=True)
     parent.add_argument("--directory", default=".")
     parser = argparse.ArgumentParser(description=__doc__)
-    languages = parser.add_subparsers(required=True)
+    languages = parser.add_subparsers(dest="language", required=True)
 
     python = languages.add_parser("python", parents=[parent])
     python.add_argument("--ruff-executable", default="ruff")
@@ -123,11 +215,21 @@ def main():
     )
     rust.set_defaults(commands=rust_commands)
 
+    terraform = languages.add_parser("terraform", parents=[parent])
+    terraform.add_argument("--roots", type=string_array, default='["."]')
+    terraform.add_argument("--skip-tests", type=string_array, default="[]")
+    terraform.add_argument("--root-timeout-seconds", default="")
+    terraform.add_argument(
+        "--mode", choices=("validate", "warm-cache"), default="validate"
+    )
+
     args = parser.parse_args()
     try:
         directory = contained_path(args.checkout.resolve(strict=True), args.directory)
         if not directory.is_dir():
             raise ValueError("Select a project directory")
+        if args.language == "terraform":
+            raise SystemExit(terraform_quality(directory, args))
         for command in args.commands(directory, args):
             subprocess.run(command, cwd=directory, check=True)
     except subprocess.CalledProcessError as error:
