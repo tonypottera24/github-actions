@@ -261,6 +261,9 @@ jobs:
         with:
           version-file: .github/fixtures/setup-terraform/.terraform-version
           cache-lockfiles: .github/fixtures/setup-terraform/.terraform.lock.hcl
+      - uses: $/actions/check-terraform-quality
+        with:
+          directory: .github/fixtures/setup-terraform
       - name: Verify the pinned CLI and locked provider install
         working-directory: .github/fixtures/setup-terraform
         env:
@@ -269,6 +272,4 @@ jobs:
         run: |
           test "$INSTALLED_VERSION" = "$(cat .terraform-version)"
           test -d "$TF_PLUGIN_CACHE_DIR"
-          terraform init -backend=false -input=false -lockfile=readonly
-          terraform validate
           test -n "$(find "$TF_PLUGIN_CACHE_DIR" -type f -name 'terraform-provider-*' -print -quit)"

@@ -159,11 +159,37 @@ caller's lockfiles and exports `TF_PLUGIN_CACHE_DIR`.
   with:
     version-file: .terraform-version
     cache-lockfiles: '**/.terraform.lock.hcl'
-- run: terraform init -backend=false -lockfile=readonly
 ```
 
 For jobs that initialize different Terraform roots, set `cache-scope` and
 `cache-lockfiles` to identify the provider set that the job actually uses.
+
+## Check Terraform quality
+
+Use `actions/check-terraform-quality` after setup. The default checks the
+checkout as one root. It runs `terraform fmt -check -recursive` once, then
+`init -backend=false -lockfile=readonly`, `validate` and `test` for each root.
+For multiple roots, list them as a JSON array. Paths are relative to
+`directory`, which defaults to the checkout. Use `skip-tests` for roots
+that only need initialization and validation.
+
+```yaml
+- uses: tonypottera24/github-actions/actions/check-terraform-quality@FULL_COMMIT_SHA
+  with:
+    roots: '["bootstrap", "services", "examples"]'
+    skip-tests: '["examples"]'
+```
+
+Each root uses a separate temporary Terraform data directory and shares the
+provider cache from setup. A failed phase skips dependent work in that root.
+The action checks the remaining roots, reports timings and fails the job.
+Set `root-timeout-seconds` to limit each root's combined phases. Without it,
+the job timeout applies. For a cache preparation job, `mode: warm-cache` runs
+only the locked initialization for each root.
+
+Use mock providers for credential-free checks. Terraform tests execute the
+caller's test files, which can provision resources if written to do so.
+Keep credentials and deployment steps in separate jobs.
 
 ## Run Rust coverage
 

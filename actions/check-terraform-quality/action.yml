@@ -1,0 +1,34 @@
+name: Check Terraform quality
+description: Check formatting, initialize locked providers without a backend, validate roots and run their tests.
+inputs:
+  directory:
+    description: Base directory for recursive formatting and root selection, relative to the checkout.
+    default: .
+  roots:
+    description: JSON array of Terraform root directories relative to the base directory.
+    default: '["."]'
+  skip-tests:
+    description: JSON array of selected roots that only need initialization and validation.
+    default: '[]'
+  root-timeout-seconds:
+    description: Optional positive timeout shared by all phases of each root. Formatting gets a separate budget.
+    default: ''
+  mode:
+    description: Use validate for checks or warm-cache to initialize locked providers only.
+    default: validate
+runs:
+  using: composite
+  steps:
+    - name: Check selected Terraform roots
+      shell: bash
+      env:
+        QUALITY_DIRECTORY: ${{ inputs.directory }}
+        TF_ROOTS: ${{ inputs.roots }}
+        TF_SKIP_TESTS: ${{ inputs.skip-tests }}
+        TF_ROOT_TIMEOUT: ${{ inputs.root-timeout-seconds }}
+        TF_QUALITY_MODE: ${{ inputs.mode }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/check_quality.py"
+        terraform --checkout="$GITHUB_WORKSPACE" --directory="$QUALITY_DIRECTORY"
+        --roots="$TF_ROOTS" --skip-tests="$TF_SKIP_TESTS"
+        --root-timeout-seconds="$TF_ROOT_TIMEOUT" --mode="$TF_QUALITY_MODE"
