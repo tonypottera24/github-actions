@@ -56,6 +56,11 @@ paths when it uses different filenames.
     prettier-config: .prettierrc.mjs
 ```
 
+From the repository root, use the Node.js version in `.nvmrc` and run
+`npm ci`, `npm run format:check` and `npm run lint`. This checks the JavaScript
+sources and tests. Build the cache cleanup action in `actions/clean-rust-cache`
+with its own lockfile and the Node.js 24 runtime used by the action.
+
 ## Check Python quality
 
 Install the project's locked development tools with uv before using

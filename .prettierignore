@@ -1,0 +1,11 @@
+# Restrict formatting to JavaScript. Keep workflow, fixture and lockfile bytes intact.
+**/*
+!**/
+!**/*.js
+!**/*.mjs
+!**/*.cjs
+**/.venv/**
+**/dist/**
+**/.build/**
+**/vendor/**
+**/target/**

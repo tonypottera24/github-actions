@@ -44,17 +44,18 @@ process.exit(process.env.FAIL_TOOL === ${JSON.stringify(name)} ? 3 : 0);
   for (const config of ['eslint.config.js', '.prettierrc.mjs', '.prettierignore']) {
     writeFileSync(join(project, config), '');
   }
-  const run = (overrides = {}) => spawnSync(process.execPath, [action], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      GITHUB_WORKSPACE: checkout,
-      QUALITY_DIRECTORY: 'site',
-      ESLINT_CONFIG: 'eslint.config.js',
-      PRETTIER_CONFIG: '.prettierrc.mjs',
-      ...overrides,
-    },
-  });
+  const run = (overrides = {}) =>
+    spawnSync(process.execPath, [action], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_WORKSPACE: checkout,
+        QUALITY_DIRECTORY: 'site',
+        ESLINT_CONFIG: 'eslint.config.js',
+        PRETTIER_CONFIG: '.prettierrc.mjs',
+        ...overrides,
+      },
+    });
   return { project, json, manifest, lock, run };
 }
 

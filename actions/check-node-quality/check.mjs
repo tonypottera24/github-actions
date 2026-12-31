@@ -43,7 +43,9 @@ function readJson(root, name) {
 function verifyTools(root) {
   const selectedNode = readFileSync(projectFile(root, '.nvmrc'), 'utf8').trim().replace(/^v/, '');
   if (!version.test(selectedNode) || process.version !== `v${selectedNode}`) {
-    throw new Error(`Run the exact Node.js version in .nvmrc before checking quality. Found ${process.version}.`);
+    throw new Error(
+      `Run the exact Node.js version in .nvmrc before checking quality. Found ${process.version}.`,
+    );
   }
 
   const manifest = readJson(root, 'package.json');

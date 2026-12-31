@@ -77,11 +77,13 @@ jobs:
       - uses: $/actions/setup-node
         with:
           node-version-file: .nvmrc
-          cache-dependency-path: actions/clean-rust-cache/package-lock.json
+          cache-dependency-path: package-lock.json
       - name: Verify the selected Node.js and install locked dependencies
         run: |
           test "$(node --version)" = "v$(cat .nvmrc)"
-          npm ci --prefix actions/clean-rust-cache
+          npm ci
+      - name: Check JavaScript formatting and lint
+        uses: $/actions/check-node-quality
       - name: Test the Node.js quality contract
         run: node --test tests/test_node_quality.mjs
       - name: Publish an evaluated coverage report

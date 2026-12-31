@@ -3,15 +3,20 @@ import { clean, prepare } from './lifecycle.js';
 try {
   const key = core.getInput('cache-key', { required: true });
   const paths = core.getInput('cache-paths', { required: true });
-  const plan = prepare({ workspace: core.getInput('workspace') || '.',
-    environment: core.getInput('environment') || 'host', cargoHome: core.getInput('cargo-home'),
+  const plan = prepare({
+    workspace: core.getInput('workspace') || '.',
+    environment: core.getInput('environment') || 'host',
+    cargoHome: core.getInput('cargo-home'),
     metadataHelper: core.getInput('metadata-helper'),
-    kind: core.getInput('cache-kind', { required: true }), key, paths,
-    pruneTarget: core.getBooleanInput('prune-target') });
+    kind: core.getInput('cache-kind', { required: true }),
+    key,
+    paths,
+    pruneTarget: core.getBooleanInput('prune-target'),
+  });
   const write = core.getInput('cache-write') || 'false';
   const hit = core.getInput('cache-hit') || 'false';
   const timing = core.getInput('timing') || 'post';
-  if (![write, hit].every(value => ['true', 'false'].includes(value)))
+  if (![write, hit].every((value) => ['true', 'false'].includes(value)))
     throw new Error('cache-write and cache-hit must be true or false');
   if (!['inline', 'post'].includes(timing))
     throw new Error('Rust cleanup timing must be inline or post');
@@ -27,4 +32,6 @@ try {
       core.saveState('cleanup-plan', JSON.stringify(plan));
     }
   }
-} catch (error) { core.setFailed(error); }
+} catch (error) {
+  core.setFailed(error);
+}
