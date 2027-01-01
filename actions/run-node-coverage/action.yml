@@ -1,0 +1,25 @@
+name: Run Node.js coverage
+description: Run the selected node:test suite once with native coverage including unloaded source files.
+inputs:
+  directory:
+    description: Node project relative to the checkout.
+    default: .
+  policy:
+    description: Coverage scope, tests and thresholds relative to the project.
+    default: .github/node-coverage.json
+outputs:
+  measurement:
+    description: Checkout-relative measurement for report-node-coverage.
+    value: ${{ steps.tests.outputs.measurement }}
+runs:
+  using: composite
+  steps:
+    - name: Measure tests with the prepared Node.js runtime
+      id: tests
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.directory }}
+        POLICY: ${{ inputs.policy }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/node_coverage.py" run
+        --directory="$PROJECT" --policy="$POLICY"

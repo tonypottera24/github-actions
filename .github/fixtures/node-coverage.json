@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "source_roots": ["actions/check-node-quality/check.mjs"],
+  "excluded": {},
+  "test_files": ["tests/test_node_quality.mjs"],
+  "minimum_tests": 6,
+  "gates": []
+}

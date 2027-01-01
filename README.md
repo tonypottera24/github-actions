@@ -358,24 +358,57 @@ profile collection, report exports, and gate outcomes. Pass `scope-note` to
 describe the measurement scope. [`render_summary`](lib/rust_coverage_summary.py)
 can format the same report for local tooling.
 
-## Report Node.js coverage
+## Run and report Node.js coverage
 
-Use `actions/report-node-coverage` after the caller's coverage step writes its
-evaluated JSON report. It creates a sibling Markdown file and appends that
-Markdown to the job summary.
+Use Node.js 26.7 or later with native test coverage, Python 3.12+ and a Git
+checkout. Install locked dependencies and build any test inputs first.
+The run action checks the selected runtime against the project's exact
+`.nvmrc` when present. It invokes `node --test` once, including files the tests
+never load. The report action checks the measured revision, source inventory,
+passing test count and line and function thresholds. It writes the job summary
+before returning a failing result for missed thresholds.
 
 ```yaml
+- uses: tonypottera24/github-actions/actions/run-node-coverage@FULL_COMMIT_SHA
+  id: tests
+  with:
+    directory: site
 - uses: tonypottera24/github-actions/actions/report-node-coverage@FULL_COMMIT_SHA
   with:
-    report: coverage/summary.json
+    measurement: ${{ steps.tests.outputs.measurement }}
 ```
 
-The report supplies the tool, runtime, source revision, test count, elapsed
-seconds, coverage gates, and error messages. Each gate supplies its name and the
-measured percentage and minimum for both lines and functions. The caller owns
-test execution and gate results. Pass `scope-note` to describe the measurement
-scope. [`render_summary`](lib/node_coverage_report.py) is also available to local
-reporting tools.
+The run action defaults to the checkout root and reads `policy` relative to
+that project. For example, a project can use this `.github/node-coverage.json`.
+
+```json
+{
+  "version": 1,
+  "source_roots": ["src"],
+  "excluded": {},
+  "test_files": ["test/*.test.mjs"],
+  "minimum_tests": 1,
+  "gates": [
+    {"name": "overall", "patterns": ["**"], "min_lines": 85, "min_functions": 90}
+  ]
+}
+```
+
+Source roots select JavaScript files or directories containing `.js`, `.cjs`
+and `.mjs` files. Map each excluded path to a reason. Omit `test_files` for
+Node's default test discovery. Gate patterns match project-relative paths with
+Python fnmatch syntax. Each gate uses the combined counters of matching files.
+Use `"gates": []` to report the totals without enforcing percentages.
+
+Reserve the project's `coverage/` for these outputs. The run produces
+`measurement.json`, `lcov.info` and JUnit `tests.xml`. The report adds
+`summary.json`, `summary.md` and an HTML index of uncovered lines. Pass
+`scope-note` for project context. The caller controls artifact uploads.
+
+When moving from the earlier summary-only action, upgrade both pins together
+and replace the evaluated `report` input with the run step's `measurement`.
+Native coverage counts anonymous functions. Review the measured source and
+previous thresholds when changing collectors.
 
 ## Run Flutter coverage
 
