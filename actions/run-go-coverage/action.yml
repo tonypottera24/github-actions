@@ -1,0 +1,32 @@
+name: Run Go coverage
+description: Run module tests once and report Go statement coverage in the job summary.
+inputs:
+  directory:
+    description: Go module directory relative to the checkout.
+    default: .
+  race:
+    description: Enable Go's race detector on a supported runner.
+    default: 'false'
+  minimum:
+    description: Optional minimum total statement percentage, to one decimal place.
+    default: ''
+outputs:
+  profile:
+    description: Absolute path to the coverage profile in the runner temporary directory.
+    value: ${{ steps.measure.outputs.profile }}
+  coverage:
+    description: Total statement percentage without the percent sign.
+    value: ${{ steps.measure.outputs.coverage }}
+runs:
+  using: composite
+  steps:
+    - name: Test and report Go statement coverage
+      id: measure
+      shell: bash
+      env:
+        GO_DIRECTORY: ${{ inputs.directory }}
+        GO_RACE: ${{ inputs.race }}
+        GO_MINIMUM: ${{ inputs.minimum }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/run.py"
+        --directory="$GO_DIRECTORY" --race="$GO_RACE" --minimum="$GO_MINIMUM"

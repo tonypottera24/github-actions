@@ -1,0 +1,16 @@
+name: Check Go quality
+description: Check formatting, module dependencies and go vet with the prepared Go toolchain.
+inputs:
+  directory:
+    description: Go module directory relative to the checkout.
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: Check gofmt, go mod tidy and go vet
+      shell: bash
+      env:
+        QUALITY_DIRECTORY: ${{ inputs.directory }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/check_quality.py"
+        go --checkout="$GITHUB_WORKSPACE" --directory="$QUALITY_DIRECTORY"
