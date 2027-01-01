@@ -118,17 +118,21 @@ jobs:
           npm ci
       - name: Check JavaScript formatting and lint
         uses: $/actions/check-node-quality
-      - name: Test the Node.js quality contract
-        run: node --test tests/test_node_quality.mjs
-      - name: Publish an evaluated coverage report
+      - name: Measure the Node.js quality contract
+        id: node-tests
+        uses: $/actions/run-node-coverage
+        with:
+          policy: .github/fixtures/node-coverage.json
+      - name: Enforce the Node.js coverage policy
         uses: $/actions/report-node-coverage
         with:
-          report: .github/fixtures/report-node-coverage.json
-          scope-note: Fixture coverage includes all source.
-      - name: Check the generated coverage Markdown
+          measurement: ${{ steps.node-tests.outputs.measurement }}
+      - name: Verify the native test reports
         run: |
-          grep -Fx '| overall | 83.33% | 85.00% | 100.00% | 90.00% |' .github/fixtures/report-node-coverage.md
-          grep -Fx -- '- FAILED: overall lines: 83.33% is below 85%' .github/fixtures/report-node-coverage.md
+          test -s coverage/tests.xml
+          test -s coverage/index.html
+          grep -Fx 'SF:actions/check-node-quality/check.mjs' coverage/lcov.info
+          grep -F '| overall |' coverage/summary.md
 
   rust-setup:
     name: Rust setup smoke

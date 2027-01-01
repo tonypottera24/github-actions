@@ -1,22 +1,20 @@
 name: Report Node.js coverage
-description: Publish the Markdown summary of an evaluated Node.js coverage report.
+description: Evaluate the measured test count and coverage thresholds and publish the Node.js report.
 inputs:
-  report:
-    description: Checkout-relative path to the evaluated JSON report.
-    default: coverage/summary.json
+  measurement:
+    description: Checkout-relative measurement output from run-node-coverage.
+    required: true
   scope-note:
-    description: Optional note describing the coverage measurement scope.
+    description: Optional description of the measurement scope.
     default: ''
 runs:
   using: composite
   steps:
-    - name: Write the Markdown report and job summary
+    - name: Report coverage and enforce project thresholds
       shell: bash
       env:
-        NODE_COVERAGE_REPORT: ${{ inputs.report }}
-        NODE_COVERAGE_SCOPE_NOTE: ${{ inputs.scope-note }}
+        MEASUREMENT: ${{ inputs.measurement }}
+        SCOPE_NOTE: ${{ inputs.scope-note }}
       run: >-
-        python3 -I "$GITHUB_ACTION_PATH/../../lib/coverage_report.py" --format node
-        --workspace "$GITHUB_WORKSPACE"
-        --report "$NODE_COVERAGE_REPORT"
-        --scope-note "$NODE_COVERAGE_SCOPE_NOTE"
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/node_coverage.py" report
+        --measurement="$MEASUREMENT" --scope-note="$SCOPE_NOTE"

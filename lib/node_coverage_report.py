@@ -1,6 +1,10 @@
 """Render the Markdown summary of an evaluated Node coverage report."""
 
 
+def percentage(number):
+    return "—" if number is None else f"{number:.2f}%"
+
+
 def render_summary(report, *, scope_note=""):
     """Format measured results and caller-evaluated coverage gates."""
     lines = [
@@ -15,9 +19,9 @@ def render_summary(report, *, scope_note=""):
     for gate in report["gates"]:
         line_coverage, function_coverage = gate["lines"], gate["functions"]
         lines.append(
-            f"| {gate['name']} | {line_coverage['percent']:.2f}% | "
-            f"{line_coverage['minimum']:.2f}% | {function_coverage['percent']:.2f}% | "
-            f"{function_coverage['minimum']:.2f}% |"
+            f"| {gate['name']} | {percentage(line_coverage['percent'])} | "
+            f"{percentage(line_coverage['minimum'])} | {percentage(function_coverage['percent'])} | "
+            f"{percentage(function_coverage['minimum'])} |"
         )
     if scope_note:
         lines.extend(("", scope_note))
