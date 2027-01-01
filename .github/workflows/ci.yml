@@ -16,25 +16,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Python
+      - name: Set up Python and uv
         id: python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        uses: $/actions/setup-python
         with:
           python-version: '3.12'
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: '0.11.15'
-          python-version: ${{ steps.python.outputs.python-version }}
-          require-checksums: true
-          cache-dependency-glob: requirements-lint.txt
-          # Keep cached wheels scoped to this uv version as well as the lockfile.
-          cache-suffix: uv-0.11.15
+          cache-lockfiles: requirements-lint.txt
       - name: Install locked lint dependencies
         env:
           UV_PYTHON: ${{ steps.python.outputs.python-path }}
+          RESOLVED_PYTHON: ${{ steps.python.outputs.python-version }}
+          UV_BIN: ${{ steps.python.outputs.uv-path }}
+          UV_RELEASE: ${{ steps.python.outputs.uv-version }}
+          CACHE_KEY: ${{ steps.python.outputs.cache-key }}
         run: |
+          [[ "$RESOLVED_PYTHON" == 3.12.* ]]
+          test "$("$UV_PYTHON" -c 'import platform; print(platform.python_version())')" = "$RESOLVED_PYTHON"
+          test "$UV_RELEASE" = 0.11.15
+          [[ "$("$UV_BIN" --version)" == "uv $UV_RELEASE"* ]]
+          [[ "$CACHE_KEY" == *"-$RESOLVED_PYTHON-"*"uv-$UV_RELEASE" ]]
+          [[ "$CACHE_KEY" != *-no-dependency-glob-* ]]
           uv venv --no-python-downloads .venv
+          test "$(.venv/bin/python -c 'import platform; print(platform.python_version())')" = "$RESOLVED_PYTHON"
           uv pip sync --python .venv/bin/python --require-hashes requirements-lint.txt
       - name: Check Python lint and formatting
         uses: $/actions/check-python-quality
