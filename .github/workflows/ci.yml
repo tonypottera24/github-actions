@@ -21,8 +21,10 @@ jobs:
         uses: $/actions/setup-python
         with:
           python-version: '3.12'
-          cache-lockfiles: requirements-lint.txt
-      - name: Install locked lint dependencies
+          cache-lockfiles: |
+            requirements-lint.txt
+            requirements-coverage.txt
+      - name: Install locked lint and coverage dependencies
         env:
           UV_PYTHON: ${{ steps.python.outputs.python-path }}
           RESOLVED_PYTHON: ${{ steps.python.outputs.python-version }}
@@ -38,13 +40,20 @@ jobs:
           [[ "$CACHE_KEY" != *-no-dependency-glob-* ]]
           uv venv --no-python-downloads .venv
           test "$(.venv/bin/python -c 'import platform; print(platform.python_version())')" = "$RESOLVED_PYTHON"
-          uv pip sync --python .venv/bin/python --require-hashes requirements-lint.txt
+          uv pip sync --python .venv/bin/python --require-hashes requirements-lint.txt requirements-coverage.txt
       - name: Check Python lint and formatting
         uses: $/actions/check-python-quality
         with:
           ruff-executable: .venv/bin/ruff
       - name: Run Python unit tests
-        run: .venv/bin/python -B -m unittest discover -s tests
+        id: measured
+        uses: $/actions/run-python-coverage
+        with:
+          arguments: '["discover", "-s", "tests"]'
+      - name: Report Python coverage
+        uses: $/actions/report-python-coverage
+        with:
+          data-file: ${{ steps.measured.outputs.data-file }}
 
   flutter-coverage:
     name: Flutter analysis and coverage smoke

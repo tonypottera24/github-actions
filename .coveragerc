@@ -1,0 +1,5 @@
+[run]
+source = actions, lib
+
+[report]
+precision = 2
