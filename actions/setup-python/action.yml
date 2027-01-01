@@ -1,0 +1,99 @@
+name: Set up Python and uv
+description: Select Python, verify a pinned uv release and cache downloads for the caller's lockfiles.
+inputs:
+  python-version:
+    description: Python version or matrix value. Set this or python-version-file.
+  python-version-file:
+    description: Version file relative to the checkout. Set this or python-version.
+  update-environment:
+    description: Let setup-python update PATH and the Python build environment.
+    default: 'true'
+  uv-version:
+    description: Exact uv release with a checksum known to setup-uv.
+    default: '0.11.15'
+  working-directory:
+    description: Directory relative to the checkout for uv and its cache inputs.
+    default: '.'
+  enable-cache:
+    description: Enable the uv download cache. Set false for jobs without a cache.
+    # Use the same cache policy on hosted and self-hosted runners.
+    default: 'true'
+  cache-lockfiles:
+    description: Newline-separated lockfile paths relative to working-directory. Required when caching.
+outputs:
+  python-path:
+    description: Absolute path to the selected interpreter for UV_PYTHON.
+    value: ${{ steps.python.outputs.python-path }}
+  python-version:
+    description: Python version resolved by setup-python.
+    value: ${{ steps.python.outputs.python-version }}
+  uv-path:
+    description: Absolute path to the installed uv executable.
+    value: ${{ steps.uv.outputs.uv-path }}
+  uv-version:
+    description: Installed uv version.
+    value: ${{ steps.uv.outputs.uv-version }}
+  cache-hit:
+    description: Cache result reported by setup-uv.
+    value: ${{ steps.uv.outputs.cache-hit }}
+  cache-key:
+    description: Download cache key reported by setup-uv.
+    value: ${{ steps.uv.outputs.cache-key }}
+runs:
+  using: composite
+  steps:
+    - name: Check the version selectors and cache inputs
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        VERSION: ${{ inputs.python-version }}
+        VERSION_FILE: ${{ inputs.python-version-file }}
+        UV_RELEASE: ${{ inputs.uv-version }}
+        CACHE: ${{ inputs.enable-cache }}
+        LOCKFILES: ${{ inputs.cache-lockfiles }}
+      run: |
+        version="${VERSION//[[:space:]]/}"
+        file="${VERSION_FILE//[[:space:]]/}"
+        if [[ -z "$version$file" || ( -n "$version" && -n "$file" ) ]]; then
+          echo '::error::Specify exactly one of python-version and python-version-file.'
+          exit 1
+        fi
+        if [[ ! "$UV_RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo '::error::Specify an exact uv-version, such as 0.11.15.'
+          exit 1
+        fi
+        if [[ "$CACHE" != true && "$CACHE" != false ]]; then
+          echo '::error::Set enable-cache to true or false.'
+          exit 1
+        fi
+        if [[ "$CACHE" == true ]]; then
+          # setup-uv can restore a generic key when its patterns match no files.
+          # Require each declared input, including the second lock in a multi-project job.
+          while IFS= read -r lock; do
+            if [[ -z "${lock//[[:space:]]/}" || ! -f "$lock" ]]; then
+              echo '::error::Provide existing cache-lockfiles relative to working-directory.'
+              exit 1
+            fi
+          done <<< "${LOCKFILES%$'\n'}"
+        fi
+
+    - name: Resolve the project Python version
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        python-version-file: ${{ inputs.python-version-file }}
+        update-environment: ${{ inputs.update-environment }}
+
+    - name: Verify uv and prepare the download cache
+      id: uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: ${{ inputs.uv-version }}
+        python-version: ${{ steps.python.outputs.python-version }}
+        require-checksums: true
+        working-directory: ${{ inputs.working-directory }}
+        enable-cache: ${{ inputs.enable-cache }}
+        cache-dependency-glob: ${{ inputs.cache-lockfiles }}
+        # Different uv releases may use different cache formats for the same lockfile.
+        cache-suffix: uv-${{ inputs.uv-version }}

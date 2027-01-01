@@ -61,6 +61,43 @@ From the repository root, use the Node.js version in `.nvmrc` and run
 sources and tests. Build the cache cleanup action in `actions/clean-rust-cache`
 with its own lockfile and the Node.js 24 runtime used by the action.
 
+## Set up Python and uv
+
+Use `actions/setup-python` after checkout. Choose one Python version with
+`python-version` (including a matrix value) or `python-version-file` relative
+to the checkout. The action passes the resolved version to setup-uv, requires
+a verified checksum for the exact uv release (default `0.11.15`), and scopes
+the download cache to that release and the job's lockfiles.
+
+```yaml
+- name: Set up Python and uv
+  id: python
+  uses: tonypottera24/github-actions/actions/setup-python@FULL_COMMIT_SHA
+  with:
+    python-version: '3.12'
+    cache-lockfiles: requirements-lint.txt
+- name: Install locked tools
+  env:
+    UV_PYTHON: ${{ steps.python.outputs.python-path }}
+  run: |
+    uv venv --no-python-downloads .venv
+    uv pip sync --python .venv/bin/python --require-hashes requirements-lint.txt
+```
+
+The caller creates or syncs its environment, chooses dependency groups and
+runs checks. For a uv project, pass `uv.lock` and run `uv sync --locked` with
+the same `UV_PYTHON` binding. Set `working-directory` for a subproject and
+use that directory in the install step too. Supply each cache input on a
+separate line relative to that directory. Use `enable-cache: 'false'` to
+omit the cache and its lockfile list.
+
+For mixed toolchains, `update-environment: 'false'` leaves the Python build
+environment unchanged. Set `UV_NO_MODIFY_PATH: '1'` on the setup step to
+keep uv off PATH too. Use the `python-path` and `uv-path` outputs to invoke
+the tools explicitly. The action also exposes `python-version`, `uv-version`,
+`cache-key` and `cache-hit`. Use `uv-version` to select another exact release
+supported by the pinned setup-uv checksum list.
+
 ## Check Python quality
 
 Install the project's locked development tools with uv before using
