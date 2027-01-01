@@ -116,6 +116,41 @@ relative to the project directory.
 
 The defaults check the entire project with `ruff` on `PATH`.
 
+## Run and report Python coverage
+
+Install coverage.py in the project's locked Python environment. For a uv
+project, use `uv sync --locked` with the appropriate dependency groups. For
+hash-locked requirements, include coverage.py in the same `uv pip sync`
+as the test dependencies. This repository tests with coverage.py 7.16.2.
+
+```yaml
+- name: Measure Python tests
+  id: measured
+  uses: tonypottera24/github-actions/actions/run-python-coverage@FULL_COMMIT_SHA
+  with:
+    arguments: '["discover", "-s", "tests", "-v"]'
+- name: Report Python coverage
+  uses: tonypottera24/github-actions/actions/report-python-coverage@FULL_COMMIT_SHA
+  with:
+    data-file: ${{ steps.measured.outputs.data-file }}
+```
+
+Both actions accept `directory` (default `.`) and `python` (default
+`.venv/bin/python`) relative to the checkout. Set source paths, omissions,
+report precision and any `fail_under` threshold in the project's coverage.py
+configuration.
+
+The run action executes one suite under `coverage run --branch`. It passes
+the JSON arguments directly to `unittest` or, with `module: pytest`, to
+pytest. For another sequential suite in the same job, pass the first
+`data-file` output as `append-to`. Independent calls start with fresh data.
+
+The report action appends Markdown to the job summary and returns the
+coverage.py exit status, including threshold failures. It reads only the
+selected database. For suites already measured with pytest-cov or parallel
+workers, keep test selection and combination in the project and pass the
+combined file relative to `directory`. Run each test suite once.
+
 ## Set up Rust
 
 Use `actions/setup-rust` after checking out the caller repository on a runner

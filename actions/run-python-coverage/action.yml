@@ -1,0 +1,38 @@
+name: Run Python coverage
+description: Run one Python test suite and collect branch coverage with the project's coverage.py installation.
+inputs:
+  directory:
+    description: Project directory relative to the checkout.
+    default: .
+  python:
+    description: Prepared Python interpreter relative to the checkout.
+    default: .venv/bin/python
+  module:
+    description: Test module to run under coverage.py (unittest or pytest).
+    default: unittest
+  arguments:
+    description: JSON array of arguments for the test module.
+    required: true
+  append-to:
+    description: Data file output of an earlier suite in this job, for sequential suites only.
+    default: ''
+outputs:
+  data-file:
+    description: Absolute path to the measured coverage.py database.
+    value: ${{ steps.measure.outputs.data-file }}
+runs:
+  using: composite
+  steps:
+    - name: Run tests with branch coverage
+      id: measure
+      shell: bash
+      env:
+        PROJECT_DIRECTORY: ${{ inputs.directory }}
+        PROJECT_PYTHON: ${{ inputs.python }}
+        TEST_MODULE: ${{ inputs.module }}
+        TEST_ARGUMENTS: ${{ inputs.arguments }}
+        APPEND_TO: ${{ inputs.append-to }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/python_coverage.py" run
+        --directory="$PROJECT_DIRECTORY" --python="$PROJECT_PYTHON"
+        --module="$TEST_MODULE" --arguments="$TEST_ARGUMENTS" --append-to="$APPEND_TO"
