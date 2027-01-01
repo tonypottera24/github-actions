@@ -45,6 +45,28 @@ jobs:
         uses: $/actions/check-python-quality
         with:
           ruff-executable: .venv/bin/ruff
+      # Exercise the Go actions and their Python contract tests on the same toolchain.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .github/fixtures/go/go.mod
+          # The fixture has no external dependencies or go.sum.
+          cache: false
+      - uses: $/actions/check-go-quality
+        with:
+          directory: .github/fixtures/go
+      - uses: $/actions/run-go-coverage
+        id: go-tests
+        with:
+          directory: .github/fixtures/go
+          race: 'true'
+          minimum: '66.7'
+      - name: Verify the Go profile and statement total
+        env:
+          PROFILE: ${{ steps.go-tests.outputs.profile }}
+          PERCENT: ${{ steps.go-tests.outputs.coverage }}
+        run: |
+          grep -Fx 'mode: atomic' "$PROFILE"
+          test "$PERCENT" = 66.7
       - name: Run Python unit tests
         id: measured
         uses: $/actions/run-python-coverage

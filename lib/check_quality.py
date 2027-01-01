@@ -1,4 +1,4 @@
-"""Check an existing Python, Rust or Terraform project with its prepared tools."""
+"""Check an existing Go, Python, Rust or Terraform project with its prepared tools."""
 
 import argparse
 import json
@@ -30,6 +30,16 @@ def string_array(value):
     ):
         raise argparse.ArgumentTypeError("Expected a JSON array of nonempty strings")
     return items
+
+
+def go_commands(directory, args):
+    if not contained_path(directory, "go.mod").is_file():
+        raise ValueError("Select a module directory containing go.mod")
+    # gofmt exits successfully even when it lists files needing formatting.
+    files = subprocess.check_output(["gofmt", "-l", "."], cwd=directory, text=True)
+    if files:
+        raise ValueError(f"Run gofmt on these files:\n{files}")
+    return [["go", "mod", "tidy", "-diff"], ["go", "vet", "./..."]]
 
 
 def python_commands(directory, args):
@@ -199,6 +209,9 @@ def main():
     parent.add_argument("--directory", default=".")
     parser = argparse.ArgumentParser(description=__doc__)
     languages = parser.add_subparsers(dest="language", required=True)
+
+    go = languages.add_parser("go", parents=[parent])
+    go.set_defaults(commands=go_commands)
 
     python = languages.add_parser("python", parents=[parent])
     python.add_argument("--ruff-executable", default="ruff")
