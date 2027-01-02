@@ -59,11 +59,16 @@ jobs:
         with:
           directory: .github/fixtures/go
           race: 'true'
+      - uses: $/actions/report-go-coverage
+        id: go-report
+        with:
+          directory: .github/fixtures/go
+          profile: ${{ steps.go-tests.outputs.profile }}
           minimum: '66.7'
       - name: Verify the Go profile and statement total
         env:
           PROFILE: ${{ steps.go-tests.outputs.profile }}
-          PERCENT: ${{ steps.go-tests.outputs.coverage }}
+          PERCENT: ${{ steps.go-report.outputs.coverage }}
         run: |
           grep -Fx 'mode: atomic' "$PROFILE"
           test "$PERCENT" = 66.7

@@ -41,10 +41,34 @@ class GoActions(unittest.TestCase):
             ROOT / "lib/check_quality.py", "go", f"--checkout={self.checkout}"
         )
 
-    def coverage(self, minimum):
+    def measure(self):
+        return self.invoke(ROOT / "lib/go_coverage.py", "run")
+
+    def report(self, profile, minimum=""):
         return self.invoke(
-            ROOT / "actions/run-go-coverage/run.py", f"--minimum={minimum}"
+            ROOT / "lib/go_coverage.py",
+            "report",
+            f"--profile={profile}",
+            f"--minimum={minimum}",
         )
+
+    def test_formatting_stays_in_the_module_and_checks_other_platforms(self):
+        nested = self.module / "tools" / "nested"
+        nested.mkdir(parents=True)
+        (nested / "go.mod").write_text("module example.org/nested\n")
+        vendor = self.module / "vendor" / "example.org" / "dependency"
+        vendor.mkdir(parents=True)
+        for root in (nested, vendor):
+            (root / "dirty.go").write_text("package    unrelated\n")
+
+        result = self.quality()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        platform = self.module / "tools" / "example_windows.go"
+        platform.write_text("package    tools\n")
+        result = self.quality()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(platform.name, result.stderr)
+        self.assertNotIn("dirty.go", result.stderr)
 
     def test_quality_rejects_unformatted_source_and_stale_module_without_edits(self):
         source = self.module / "absolute.go"
@@ -65,24 +89,69 @@ class GoActions(unittest.TestCase):
         self.assertIn("example.org/unused", result.stdout)
         self.assertEqual(mod.read_text(), stale)
 
-    def test_insufficient_coverage_still_publishes_the_measured_result(self):
-        result = self.coverage("66.8")
+    def test_report_reuses_one_profile_and_publishes_before_enforcing_minimum(self):
+        result = self.measure()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.summary.exists())
+        (output,) = self.output.read_text().splitlines()
+        profile = Path(output.removeprefix("profile="))
+        self.assertTrue(profile.is_absolute())
+        original = profile.read_bytes()
+        self.output.unlink()
+
+        # A second test invocation would now fail.
+        test = self.module / "absolute_test.go"
+        test.write_text(test.read_text().replace("got != 1", "got != 2"))
+        result = self.report(profile, "66.7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text(), "coverage=66.7\n")
+        self.assertIn("66.7%", self.summary.read_text())
+        self.output.unlink()
+        self.summary.unlink()
+
+        result = self.report(profile, "66.8")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("66.7% is below 66.8%", result.stderr)
         self.assertIn("66.7%", self.summary.read_text())
         self.assertIn("coverage=66.7", self.output.read_text().splitlines())
+        self.assertEqual(profile.read_bytes(), original)
 
     def test_failed_tests_do_not_publish_partial_coverage(self):
         test = self.module / "absolute_test.go"
         test.write_text(test.read_text().replace("got != 1", "got != 2"))
-        result = self.coverage("")
+        result = self.measure()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FAIL: TestNegative", result.stdout)
         self.assertFalse(self.output.exists())
         self.assertFalse(self.summary.exists())
 
-    def test_rejects_invalid_threshold_before_running_tests(self):
-        result = self.coverage("NaN")
+    def test_rejects_invalid_threshold_before_reading_the_profile(self):
+        result = self.report("missing.out", "NaN")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("minimum percentage", result.stderr)
+        self.assertFalse(self.output.exists())
+        self.assertFalse(self.summary.exists())
+
+    def test_report_resolves_imported_profiles_within_the_selected_module(self):
+        result = self.measure()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = Path(self.output.read_text().strip().removeprefix("profile="))
+        self.output.unlink()
+        profile = self.module / "coverage.out"
+        shutil.copyfile(source, profile)
+        result = self.report(profile.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text(), "coverage=66.7\n")
+        profile.rename(self.checkout / profile.name)
+        result = self.report("../coverage.out")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("module-relative", result.stderr)
+
+    def test_report_requires_a_measured_profile(self):
+        profile = self.module / "coverage.out"
+        profile.write_text("mode: count\n")
+        result = self.report(profile.name)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No Go functions", result.stderr)
+        self.assertFalse(self.summary.exists())
         self.assertFalse(self.output.exists())

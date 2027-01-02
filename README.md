@@ -16,12 +16,13 @@ bytes before and after cleanup.
 - uses: tonypottera24/github-actions/actions/reclaim-runner-disk@FULL_COMMIT_SHA
 ```
 
-## Check Go quality and run coverage
+## Check Go quality, measure tests and report coverage
 
 Use the project's Go toolchain with Bash and Python 3. Select one module per
 invocation with `directory` (the checkout root by default). The quality action
 lists files that need `gofmt`, checks `go mod tidy -diff` and runs `go vet ./...`.
-Use Go 1.23 or later for `tidy -diff`.
+Formatting includes platform-specific sources and skips vendored dependencies
+and directories with their own `go.mod`. Use Go 1.23 or later for `tidy -diff`.
 
 ```yaml
 - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -29,21 +30,30 @@ Use Go 1.23 or later for `tidy -diff`.
     go-version-file: go.mod
 - uses: tonypottera24/github-actions/actions/check-go-quality@FULL_COMMIT_SHA
 - uses: tonypottera24/github-actions/actions/run-go-coverage@FULL_COMMIT_SHA
+  id: go-tests
   with:
     race: 'true'
+- uses: tonypottera24/github-actions/actions/report-go-coverage@FULL_COMMIT_SHA
+  with:
+    profile: ${{ steps.go-tests.outputs.profile }}
     minimum: '85'
 ```
 
-The coverage action runs `go test -count=1 -v ./...` with a fresh profile.
+`run-go-coverage` runs `go test -count=1 -v ./...` with a fresh profile.
 Set `race` to enable the race detector on a supported runner. Tests inherit
-the caller's environment. A failed test stops the action before reporting.
-The job summary and `coverage` output use the total statement percentage
-from `go tool cover -func`, rounded to one decimal place. Code executed only
-in separately built processes is outside this measurement.
+the caller's environment. The `profile` output points to the raw profile in
+the runner's temporary directory and is available only after tests pass.
+
+Pass the profile to `report-go-coverage` in the same job. For a module below
+the checkout root, select the same `directory` in both steps. The reporter
+can also read an existing profile relative to the module. It uses the
+module's sources and `go tool cover -func` to calculate the total statement
+coverage. The job summary and `coverage` output show the percentage rounded
+to one decimal place. Code executed only in separately built processes is
+outside this measurement.
 
 The optional `minimum` is compared with that displayed total. A lower result
-fails the step after reporting. The `profile` output points to the raw profile
-in the runner's temporary directory.
+fails the report step after writing the summary and output.
 
 ## Set up Node.js
 

@@ -35,10 +35,34 @@ def string_array(value):
 def go_commands(directory, args):
     if not contained_path(directory, "go.mod").is_file():
         raise ValueError("Select a module directory containing go.mod")
-    # gofmt exits successfully even when it lists files needing formatting.
-    files = subprocess.check_output(["gofmt", "-l", "."], cwd=directory, text=True)
-    if files:
-        raise ValueError(f"Run gofmt on these files:\n{files}")
+
+    def fail(error):
+        raise error
+
+    # gofmt walks into other modules and vendored dependencies. Select files
+    # independently of the runner's build tags so other platforms stay checked.
+    unformatted = []
+    for root, dirs, files in os.walk(directory, onerror=fail):
+        base = Path(root)
+        dirs[:] = [
+            name
+            for name in dirs
+            if name != "vendor" and not (base / name / "go.mod").is_file()
+        ]
+        sources = [
+            f"./{(base / name).relative_to(directory)}"
+            for name in files
+            if name.endswith(".go")
+            and not name.startswith(".")
+            and not (base / name).is_symlink()
+        ]
+        if sources:
+            listed = subprocess.check_output(
+                ["gofmt", "-l", *sources], cwd=directory, text=True
+            )
+            unformatted.extend(listed.splitlines())
+    if unformatted:
+        raise ValueError("Run gofmt on these files:\n" + "\n".join(sorted(unformatted)))
     return [["go", "mod", "tidy", "-diff"], ["go", "vet", "./..."]]
 
 
