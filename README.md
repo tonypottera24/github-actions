@@ -299,19 +299,26 @@ Keep credentials and deployment steps in separate jobs.
 
 ## Run Rust coverage
 
-After installing Rust and the pinned coverage tools, use `actions/run-rust-coverage`
-to run the caller's locked Cargo tests and append the coverage summary.
+With Rust and cargo-llvm-cov installed, run the locked test suite once.
+Pass the measurement to a required report step at the same approved commit.
 
 ```yaml
-- uses: tonypottera24/github-actions/actions/run-rust-coverage@FULL_COMMIT_SHA
+- id: rust-tests
+  uses: tonypottera24/github-actions/actions/run-rust-coverage@FULL_COMMIT_SHA
   with:
     arguments: '["--workspace", "--all-targets"]'
+
+- uses: tonypottera24/github-actions/actions/report-rust-coverage@FULL_COMMIT_SHA
+  with:
+    measurement: ${{ steps.rust-tests.outputs.measurement }}
+    min-lines: '80'
 ```
 
-Use `workspace` for a Cargo workspace in a subdirectory. For a repository
-validation script that already measures and checks coverage, set `mode: script`
-and provide a workspace-relative `script`. In `mode: report`, the action
-summarizes profiles from a preceding suite in the same job.
+Set `workspace` for a nested Cargo workspace. The runner clears old profiles,
+runs the tests with `--no-report`, and captures LLVM JSON under
+`target/rust-coverage/`. Use `clean: all` for cached binaries whose old
+coverage mappings could affect the result. Keep optional HTML exports,
+artifact uploads and project-specific test orchestration in the workflow.
 
 ## Merge LLVM coverage
 
@@ -339,24 +346,27 @@ caller selects the test groups and evaluates the coverage gates.
 Set `export-reports: 'false'` when the caller already has a reporting step and
 only needs the verified, merged profile.
 
-## Report evaluated Rust coverage
+## Report Rust coverage
 
-Use `actions/report-rust-coverage` after the caller writes an evaluated Rust
-coverage report. It creates a sibling Markdown file and appends the same
-content to the job summary.
+`actions/report-rust-coverage` accepts the run action's `measurement` or
+the merge action's `summary` directly. Supply `min-lines` and/or
+`min-functions` as percentages. Omit both to report without a floor.
+The default scope is LLVM's totals. Set `source` to count one source file
+by relative path. Missing or ambiguous matches fail the check.
 
-```yaml
-- uses: tonypottera24/github-actions/actions/report-rust-coverage@FULL_COMMIT_SHA
-  with:
-    report: coverage/summary.json
-```
+For a suite with several stages, supply a checkout-relative `policy` and a
+`measurement` file. Both use version 1 and the same `suite`. Measurements
+identify the checked-out Git `revision` and map stage names under `files`
+to lists of records containing `path`, `lines` and `functions`. Each metric
+contains integer `count` and `covered` counters. Each entry in the policy's
+`gates` list specifies `name`, `stage`, file `patterns` and optional
+`min_lines` and `min_functions`. Include a gate for each measured stage.
 
-The JSON report supplies the suite, source revision, elapsed seconds, coverage
-gates, and error messages. Each gate supplies its name, report stage, and
-measured percentage and minimum for both lines and functions. The caller owns
-profile collection, report exports, and gate outcomes. Pass `scope-note` to
-describe the measurement scope. [`render_summary`](lib/rust_coverage_summary.py)
-can format the same report for local tooling.
+The report step evaluates counters before rounding, writes
+`coverage/summary.json` and `coverage/summary.md` from the checkout root,
+appends Markdown to the job summary, then fails for missed thresholds.
+Use `scope-note` for context. Keep the required report step under the same
+condition as its measurement and retain artifacts on a failed gate.
 
 ## Run and report Node.js coverage
 

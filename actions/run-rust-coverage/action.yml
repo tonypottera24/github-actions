@@ -1,32 +1,30 @@
 name: Run Rust coverage
-description: Run a locked Rust coverage suite and publish its summary.
+description: Run the locked Cargo test suite once and capture its LLVM counters.
 inputs:
   workspace:
-    description: Path to the Cargo workspace relative to the caller checkout.
+    description: Cargo workspace relative to the checkout.
     default: .
-  mode:
-    description: Run Cargo tests, run a repository validation script, or report existing profiles.
-    default: tests
   arguments:
-    description: JSON array of Cargo coverage options or validation script arguments.
+    description: JSON array of cargo-llvm-cov test selection arguments.
     default: '[]'
-  script:
-    description: Repository validation script relative to the Cargo workspace in script mode.
-    default: ''
+  clean:
+    description: Clean profiles or all instrumented outputs before measuring.
+    default: profiles
+outputs:
+  measurement:
+    description: Checkout-relative path to the measured LLVM JSON.
+    value: ${{ steps.measure.outputs.measurement }}
 runs:
   using: composite
   steps:
-    - name: Run the selected coverage workflow
+    - name: Measure the Rust suite
+      id: measure
       shell: bash
       env:
         COVERAGE_WORKSPACE: ${{ inputs.workspace }}
-        COVERAGE_MODE: ${{ inputs.mode }}
         COVERAGE_ARGUMENTS: ${{ inputs.arguments }}
-        COVERAGE_SCRIPT: ${{ inputs.script }}
+        CLEAN: ${{ inputs.clean }}
       run: >-
-        python3 "$GITHUB_ACTION_PATH/run.py"
-        --checkout "$GITHUB_WORKSPACE"
-        --workspace "$COVERAGE_WORKSPACE"
-        --mode "$COVERAGE_MODE"
-        --arguments "$COVERAGE_ARGUMENTS"
-        --script "$COVERAGE_SCRIPT"
+        python3 -I "$GITHUB_ACTION_PATH/run.py"
+        --checkout="$GITHUB_WORKSPACE" --workspace="$COVERAGE_WORKSPACE"
+        --arguments="$COVERAGE_ARGUMENTS" --clean="$CLEAN"
