@@ -172,14 +172,18 @@ jobs:
           workspace: .github/fixtures/setup-rust
 
       - name: Measure fixture coverage
+        id: rust-measurement
         uses: $/actions/run-rust-coverage
         with:
           workspace: .github/fixtures/setup-rust
           arguments: '["--all-targets"]'
 
-      - name: Verify the fixture produced measured coverage
-        working-directory: .github/fixtures/setup-rust
-        run: cargo llvm-cov report --locked --summary-only --fail-under-lines 1 --fail-under-functions 1
+      - name: Check the fixture's measured coverage
+        uses: $/actions/report-rust-coverage
+        with:
+          measurement: ${{ steps.rust-measurement.outputs.measurement }}
+          min-lines: '1'
+          min-functions: '1'
 
       - name: Prepare raw and indexed profiles for one instrumented executable
         id: llvm-probe
@@ -254,19 +258,25 @@ jobs:
           assert functions["count"] == functions["covered"] == 3, functions
           PY
 
-      - name: Publish an evaluated Rust coverage report
+      - name: Evaluate the merged LLVM measurement
         uses: $/actions/report-rust-coverage
         with:
-          report: .github/fixtures/report-rust-coverage.json
-          scope-note: The fixture supplies separate stage totals.
+          measurement: ${{ steps.merged-coverage.outputs.summary }}
+          min-functions: '100'
+          scope-note: Both probe paths are included.
 
-      - name: Check the generated Rust coverage Markdown
+      - name: Verify the published coverage
         run: |
-          report=.github/fixtures/report-rust-coverage.md
-          grep -Fx '| unit-overall | unit | 75.00% | 70.00% | 100.00% | 90.00% |' "$report"
-          grep -Fx '| postgres-overall | postgres | 83.33% | 85.00% | 90.00% | 80.00% |' "$report"
-          grep -Fx '| combined-overall | combined | 90.00% | 85.00% | 100.00% | 95.00% |' "$report"
-          grep -Fx -- '- FAILED: postgres-overall lines: 83.33% is below 85%' "$report"
+          grep -Fx 'Both probe paths are included.' coverage/summary.md
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("coverage/summary.json").read_text())
+          assert not report["errors"]
+          functions = report["gates"][0]["functions"]
+          assert functions["covered"] == functions["count"] == 3
+          PY
 
   cache-cleanup:
     name: Cache cleanup bundle
