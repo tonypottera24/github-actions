@@ -1,0 +1,58 @@
+name: Set up Flutter
+description: Install the exact stable Flutter SDK from .fvmrc and cache SDK and pub downloads.
+inputs:
+  directory:
+    description: Flutter project directory relative to the checkout.
+    default: .
+  cache-mode:
+    description: Use read-write to populate caches or restore-only for parallel readers.
+    default: read-write
+outputs:
+  flutter-version:
+    description: Verified Flutter framework version.
+    value: ${{ steps.project.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - name: Validate the Flutter version and project lockfile
+      id: project
+      shell: bash
+      env:
+        PROJECT_DIRECTORY: ${{ inputs.directory }}
+        CACHE_MODE: ${{ inputs.cache-mode }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/setup.py" prepare
+        --directory="$PROJECT_DIRECTORY" --cache-mode="$CACHE_MODE"
+    # Use the upstream action's own cache paths and keys for parallel readers.
+    - name: Resolve the Flutter caches
+      if: inputs.cache-mode == 'restore-only'
+      id: cache
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        flutter-version: ${{ steps.project.outputs.version }}
+        dry-run: 'true'
+    - name: Restore the SDK
+      if: inputs.cache-mode == 'restore-only'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ${{ steps.cache.outputs.CACHE-PATH }}
+        key: ${{ steps.cache.outputs.CACHE-KEY }}
+    - name: Restore pub downloads
+      if: inputs.cache-mode == 'restore-only'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ${{ steps.cache.outputs.PUB-CACHE-PATH }}
+        key: ${{ steps.cache.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
+    - name: Install Flutter
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        flutter-version: ${{ steps.project.outputs.version }}
+        cache: ${{ inputs.cache-mode == 'read-write' }}
+        pub-cache: ${{ inputs.cache-mode == 'read-write' }}
+    - name: Verify the installed Flutter version
+      shell: bash
+      env:
+        PROJECT_DIRECTORY: ${{ inputs.directory }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/setup.py" verify
+        --directory="$PROJECT_DIRECTORY"

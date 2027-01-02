@@ -430,30 +430,37 @@ and replace the evaluated `report` input with the run step's `measurement`.
 Native coverage counts anonymous functions. Review the measured source and
 previous thresholds when changing collectors.
 
-## Run Flutter coverage
+## Set up Flutter, check quality and report coverage
 
-After checkout, call `actions/run-flutter-coverage` on a runner with Bash and
-Python 3. The action reads the caller's exact stable Flutter version from
-`.fvmrc`, restores the SDK and pub download caches, installs dependencies
-from `pubspec.lock`, and runs `flutter test` once with coverage enabled.
-Set `workspace` when the Flutter project is inside a subdirectory.
-After dependency setup, `format: 'true'` runs
-`dart format --output=none --set-exit-if-changed` on the workspace's `lib/`,
-`test/`, and `integration_test/` directories when present. Set
-`analyze: 'true'` to run `flutter analyze --no-pub` before tests. Both checks
-are optional and share the installed SDK and dependencies. A failed check
-stops the action before coverage is measured.
+After checkout, use Bash and Python 3. `setup-flutter` reads an exact stable
+version from `.fvmrc`, checks for a nonempty `pubspec.yaml` and `pubspec.lock`,
+and verifies the installed SDK. It caches the SDK and pub downloads. Set
+`cache-mode: restore-only` in parallel jobs that should read the same caches
+without saving them. A cache miss still installs the pinned SDK.
 
 ```yaml
+- uses: tonypottera24/github-actions/actions/setup-flutter@FULL_COMMIT_SHA
+- run: flutter --no-version-check pub get --enforce-lockfile
+- uses: tonypottera24/github-actions/actions/check-flutter-quality@FULL_COMMIT_SHA
 - uses: tonypottera24/github-actions/actions/run-flutter-coverage@FULL_COMMIT_SHA
-  id: coverage
+  id: measured
+- uses: tonypottera24/github-actions/actions/report-flutter-coverage@FULL_COMMIT_SHA
+  id: report
+  with:
+    lcov: ${{ steps.measured.outputs.lcov }}
 ```
 
-The action writes line and branch coverage to the job summary. The
-`lcov` and `summary` outputs point to the two files from this run. Use these
-paths when uploading reports. Coverage reflects the Dart files listed in
-the LCOV report, and files never loaded by the test suite may be absent.
-The caller chooses artifact retention and any coverage thresholds.
+The caller resolves dependencies once. For a subdirectory, set `directory`
+on setup, quality and measurement and `working-directory` on the install step.
+When migrating, replace the old `workspace` input with `directory` and the
+`format` and `analyze` switches with the quality step. It checks Dart formatting
+in `lib/`, `test/` and `integration_test/` when present, then runs Flutter analysis.
+
+The test step runs once and exports `steps.measured.outputs.lcov` on success.
+The reporter reads that file or an LCOV file relative to the checkout without
+requiring Flutter. It writes line and branch totals to the job summary and
+exports `steps.report.outputs.summary` for upload. Only measured sources
+appear in the totals. The caller chooses retention and any coverage thresholds.
 
 ## Run iOS simulator tests
 

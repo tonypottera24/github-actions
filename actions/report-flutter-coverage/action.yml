@@ -1,0 +1,21 @@
+name: Report Flutter coverage
+description: Summarize existing Flutter LCOV data in Markdown and the job summary.
+inputs:
+  lcov:
+    description: LCOV output of run-flutter-coverage or a file relative to the checkout.
+    required: true
+outputs:
+  summary:
+    description: Absolute path to the Markdown coverage summary.
+    value: ${{ steps.report.outputs.summary }}
+runs:
+  using: composite
+  steps:
+    - name: Report Flutter line and branch coverage
+      id: report
+      shell: bash
+      env:
+        LCOV_FILE: ${{ inputs.lcov }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/flutter_coverage.py" report
+        --lcov="$LCOV_FILE"

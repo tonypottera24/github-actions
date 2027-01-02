@@ -1,0 +1,16 @@
+name: Check Flutter quality
+description: Check Dart formatting and run Flutter analysis with the prepared SDK and dependencies.
+inputs:
+  directory:
+    description: Flutter project directory relative to the checkout.
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: Check Dart formatting and Flutter analysis
+      shell: bash
+      env:
+        PROJECT_DIRECTORY: ${{ inputs.directory }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/check_quality.py"
+        flutter --checkout="$GITHUB_WORKSPACE" --directory="$PROJECT_DIRECTORY"
