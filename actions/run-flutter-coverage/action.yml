@@ -1,44 +1,21 @@
 name: Run Flutter coverage
-description: Check formatting and analysis when requested, run a locked Flutter project's tests, and publish LCOV coverage.
+description: Run the prepared Flutter project's tests once and produce fresh line and branch coverage.
 inputs:
-  workspace:
-    description: Flutter project directory relative to the caller checkout.
+  directory:
+    description: Flutter project directory relative to the checkout.
     default: .
-  format:
-    description: Check Dart formatting in lib, test, and integration_test before analysis and tests.
-    default: 'false'
-  analyze:
-    description: Run flutter analyze before measuring coverage.
-    default: 'false'
 outputs:
   lcov:
-    description: Path to the LCOV report produced by this invocation.
+    description: Absolute path to this test run's LCOV file.
     value: ${{ steps.measure.outputs.lcov }}
-  summary:
-    description: Path to the Markdown coverage summary.
-    value: ${{ steps.measure.outputs.summary }}
 runs:
   using: composite
   steps:
-    - name: Read the exact Flutter version and check the lockfile
-      id: project
-      shell: bash
-      env:
-        FLUTTER_PROJECT: ${{ inputs.workspace }}
-      run: python3 -I "$GITHUB_ACTION_PATH/run.py" prepare
-
-    - name: Set up Flutter and restore dependency downloads
-      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-      with:
-        flutter-version: ${{ steps.project.outputs.version }}
-        cache: 'true'
-        pub-cache: 'true'
-
-    - name: Check the project and publish test coverage
+    - name: Test and measure Flutter coverage
       id: measure
       shell: bash
       env:
-        FLUTTER_PROJECT: ${{ inputs.workspace }}
-        FLUTTER_FORMAT: ${{ inputs.format }}
-        FLUTTER_ANALYZE: ${{ inputs.analyze }}
-      run: python3 -I "$GITHUB_ACTION_PATH/run.py" measure --format "$FLUTTER_FORMAT" --analyze "$FLUTTER_ANALYZE"
+        PROJECT_DIRECTORY: ${{ inputs.directory }}
+      run: >-
+        python3 -I "$GITHUB_ACTION_PATH/../../lib/flutter_coverage.py" run
+        --directory="$PROJECT_DIRECTORY"

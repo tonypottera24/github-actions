@@ -89,17 +89,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: $/actions/run-flutter-coverage
-        id: coverage
+      - uses: $/actions/setup-flutter
         with:
-          workspace: .github/fixtures/run-flutter-coverage
-          format: 'true'
-          analyze: 'true'
+          directory: .github/fixtures/run-flutter-coverage
+      - name: Resolve locked Flutter dependencies
+        working-directory: .github/fixtures/run-flutter-coverage
+        run: flutter --no-version-check pub get --enforce-lockfile
+      - uses: $/actions/check-flutter-quality
+        with:
+          directory: .github/fixtures/run-flutter-coverage
+      - uses: $/actions/run-flutter-coverage
+        id: measured
+        with:
+          directory: .github/fixtures/run-flutter-coverage
+      - uses: $/actions/report-flutter-coverage
+        id: report
+        with:
+          lcov: ${{ steps.measured.outputs.lcov }}
       - name: Verify the measured Dart source and the coverage summary
         shell: bash
         env:
-          LCOV: ${{ steps.coverage.outputs.lcov }}
-          SUMMARY: ${{ steps.coverage.outputs.summary }}
+          LCOV: ${{ steps.measured.outputs.lcov }}
+          SUMMARY: ${{ steps.report.outputs.summary }}
         run: |
           grep -Fx 'SF:lib/sign.dart' "$LCOV"
           grep -Fx 'DA:3,0' "$LCOV"

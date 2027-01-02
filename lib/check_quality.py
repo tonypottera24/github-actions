@@ -1,4 +1,4 @@
-"""Check an existing Go, Python, Rust or Terraform project with its prepared tools."""
+"""Check an existing project with its prepared tools."""
 
 import argparse
 import json
@@ -30,6 +30,23 @@ def string_array(value):
     ):
         raise argparse.ArgumentTypeError("Expected a JSON array of nonempty strings")
     return items
+
+
+def flutter_commands(directory, args):
+    if not contained_path(directory, "pubspec.yaml").is_file():
+        raise ValueError("Select a Flutter project containing pubspec.yaml")
+    paths = []
+    for name in ("lib", "test", "integration_test"):
+        if (directory / name).is_dir():
+            contained_path(directory, name)
+            paths.append(name)
+    commands = []
+    if paths:
+        commands.append(
+            ["dart", "format", "--output=none", "--set-exit-if-changed", *paths]
+        )
+    commands.append(["flutter", "--no-version-check", "analyze", "--no-pub"])
+    return commands
 
 
 def go_commands(directory, args):
@@ -233,6 +250,9 @@ def main():
     parent.add_argument("--directory", default=".")
     parser = argparse.ArgumentParser(description=__doc__)
     languages = parser.add_subparsers(dest="language", required=True)
+
+    flutter = languages.add_parser("flutter", parents=[parent])
+    flutter.set_defaults(commands=flutter_commands)
 
     go = languages.add_parser("go", parents=[parent])
     go.set_defaults(commands=go_commands)
